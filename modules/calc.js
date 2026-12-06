@@ -1,8 +1,11 @@
 import { state } from './state.js';
 
+export function isTickerAsset(type) {
+  return type === 'stock' || type === 'cash' || type === 'deposit';
+}
+
 export function getAssetPriceRub(asset) {
-  if (asset.type === 'deposit') return null;
-  if (asset.type === 'stock' || asset.type === 'cash') {
+  if (isTickerAsset(asset.type)) {
     if (asset.ticker === '1') return 1;
     const p = state.lastPrices[asset.id];
     return p?.price ?? null;
@@ -17,15 +20,13 @@ export function getAssetPriceRub(asset) {
 }
 
 export function getAssetValue(asset) {
-  if (asset.type === 'deposit') return asset.amount || 0;
   const priceRub = getAssetPriceRub(asset);
   if (priceRub == null) return 0;
-  return priceRub * asset.quantity;
+  return priceRub * (asset.quantity || 0);
 }
 
 export function getAssetChangePct(asset) {
-  if (asset.type === 'deposit') return null;
-  if (asset.type === 'stock' || asset.type === 'cash') {
+  if (isTickerAsset(asset.type)) {
     if (asset.ticker === '1') return 0;
     return state.lastPrices[asset.id]?.changePct ?? null;
   }
@@ -43,10 +44,8 @@ export function calculateTotals() {
   state.assets.forEach(asset => {
     const value = getAssetValue(asset);
     total += value;
-    if (asset.type !== 'deposit') {
-      const chg = getAssetChangePct(asset);
-      if (chg != null) dailyChange += value * (chg / 100);
-    }
+    const chg = getAssetChangePct(asset);
+    if (chg != null) dailyChange += value * (chg / 100);
   });
   return { total, dailyChange };
 }
