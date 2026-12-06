@@ -8,7 +8,6 @@ import {
 } from './modules/ui.js';
 import { saveLocalBackup } from './modules/state.js';
 
-// Экспорт в window — нужно для inline onclick в HTML и в сгенерированной разметке
 Object.assign(window, {
   handleGoogleLogin, handleLogout, refreshPrices, render,
   toggleCategory,
@@ -17,16 +16,17 @@ Object.assign(window, {
   exportData
 });
 
-// Кнопки
+// Кнопка обновления цен
 document.getElementById('refreshBtn').addEventListener('click', refreshPrices);
-document.getElementById('addCategoryBtn').addEventListener('click', openCategoryModal);
 
-// Сохранение при закрытии/скрытии вкладки
+// Кнопка добавления класса (если её нет в HTML — пропускаем)
+const addCategoryBtn = document.getElementById('addCategoryBtn');
+if (addCategoryBtn) addCategoryBtn.addEventListener('click', openCategoryModal);
+
 window.addEventListener('beforeunload', saveLocalBackup);
 window.addEventListener('pagehide', saveLocalBackup);
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'hidden') saveLocalBackup();
 });
 
-// Старт
 initAuthListener();
