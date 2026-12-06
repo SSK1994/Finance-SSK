@@ -5,7 +5,7 @@ import {
 } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
 import {
   initializeFirestore, persistentLocalCache, persistentSingleTabManager,
-  doc, getDoc, setDoc
+  doc, getDoc, getDocFromServer, setDoc
 } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
 
 import { FIREBASE_CONFIG } from './config.js';
@@ -99,7 +99,9 @@ export async function loadCloudData() {
   setStatus('Синхронизация с облаком...');
   try {
     const ref = doc(db, 'users', session.currentUser.uid);
-    const snap = await getDoc(ref);
+    // Используем getDocFromServer, чтобы принудительно забрать свежие данные с сервера, а не из кэша
+    const snap = await getDocFromServer(ref);
+    
     if (snap.exists()) {
       const cloud = snap.data();
       if (cloud.categories?.length || cloud.assets?.length) {
@@ -110,7 +112,7 @@ export async function loadCloudData() {
         state.lastPrices = cloud.lastPrices || {};
         
         ensureInitialCategories(); 
-        await saveCloudData(true); 
+        saveLocalBackup(); // Обновляем локальный кэш свежими данными
       } else if (state.categories?.length || state.assets?.length) {
         await saveCloudData(true);
       } else {
@@ -126,12 +128,14 @@ export async function loadCloudData() {
     render();
     setStatus('Данные загружены');
   } catch (e) {
+    // Если сервер недоступен, используем локальный кэш и НЕ перезаписываем облако
     const code = (e.code || '').toString().toLowerCase();
     const msg = (e.message || '').toString().toLowerCase();
     const isNetwork = code === 'unavailable' || code === 'deadline-exceeded' || msg.includes('offline') || msg.includes('network') || msg.includes('failed to get document');
-    if (isNetwork) setStatus('Облако недоступно. Работаем офлайн.', 'warn');
-    else if (code === 'permission-denied') setStatus('Нет доступа к облаку (проверьте правила Firestore).', 'error');
+    if (isNetwork) setStatus('Нет связи с облаком. Работаем с локальными данными.', 'warn');
+    else if (code === 'permission-denied') setStatus('Нет доступа к облаку.', 'error');
     else setStatus('Ошибка синхронизации: ' + (e.code || e.message), 'error');
+    
     ensureInitialCategories();
     render();
   }
