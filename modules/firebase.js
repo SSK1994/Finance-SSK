@@ -5,11 +5,11 @@ import {
 } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
 import {
   initializeFirestore, persistentLocalCache, persistentSingleTabManager,
-  doc, getDoc, getDocFromServer, setDoc
+  doc, getDocFromServer, setDoc
 } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
 
 import { FIREBASE_CONFIG } from './config.js';
-import { state, session, ensureInitialCategories, saveLocalBackup, loadLocalBackup, clearLocalBackup } from './state.js';
+import { state, session, ensureInitialCategories } from './state.js';
 import { render, setStatus } from './render.js';
 import { refreshPrices } from './moex.js';
 
@@ -49,14 +49,12 @@ export async function handleGoogleLogin() {
 }
 
 export async function handleLogout() {
-  clearLocalBackup();
   await signOut(auth);
 }
 
 let saveTimeout = null;
 
 export async function saveCloudData(immediate = false) {
-  saveLocalBackup();
   if (!session.currentUser || !db) return;
 
   const doSave = async () => {
@@ -83,23 +81,18 @@ export async function saveCloudData(immediate = false) {
 export async function loadCloudData() {
   if (!session.currentUser) return;
 
-  if (loadLocalBackup()) { 
-    ensureInitialCategories(); 
-    render(); 
-  }
-
   if (!db) {
     ensureInitialCategories();
     render();
-    setStatus('Работа в локальном режиме', 'warn');
+    setStatus('Нет соединения с Firebase.', 'error');
     refreshPrices();
     return;
   }
 
-  setStatus('Синхронизация с облаком...');
+  setStatus('Загрузка данных из облака...');
   try {
     const ref = doc(db, 'users', session.currentUser.uid);
-    // Используем getDocFromServer, чтобы принудительно забрать свежие данные с сервера, а не из кэша
+    // Принудительно запрашиваем свежие данные с сервера
     const snap = await getDocFromServer(ref);
     
     if (snap.exists()) {
@@ -112,30 +105,30 @@ export async function loadCloudData() {
         state.lastPrices = cloud.lastPrices || {};
         
         ensureInitialCategories(); 
-        saveLocalBackup(); // Обновляем локальный кэш свежими данными
-      } else if (state.categories?.length || state.assets?.length) {
-        await saveCloudData(true);
       } else {
         ensureInitialCategories();
         await saveCloudData(true);
       }
-    } else if (state.categories?.length || state.assets?.length) {
-      await saveCloudData(true);
     } else {
       ensureInitialCategories();
       await saveCloudData(true);
     }
     render();
-    setStatus('Данные загружены');
+    setStatus('Данные загружены из облака');
   } catch (e) {
-    // Если сервер недоступен, используем локальный кэш и НЕ перезаписываем облако
     const code = (e.code || '').toString().toLowerCase();
     const msg = (e.message || '').toString().toLowerCase();
     const isNetwork = code === 'unavailable' || code === 'deadline-exceeded' || msg.includes('offline') || msg.includes('network') || msg.includes('failed to get document');
-    if (isNetwork) setStatus('Нет связи с облаком. Работаем с локальными данными.', 'warn');
-    else if (code === 'permission-denied') setStatus('Нет доступа к облаку.', 'error');
-    else setStatus('Ошибка синхронизации: ' + (e.code || e.message), 'error');
     
+    if (isNetwork) {
+      setStatus('Нет связи с облаком. Проверьте интернет.', 'error');
+    } else if (code === 'permission-denied') {
+      setStatus('Нет доступа к облаку. Проверьте правила Firestore.', 'error');
+    } else {
+      setStatus('Ошибка синхронизации: ' + (e.code || e.message), 'error');
+    }
+    
+    // Если нет связи, показываем пустой портфель или дефолтные категории
     ensureInitialCategories();
     render();
   }
