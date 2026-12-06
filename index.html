@@ -275,7 +275,6 @@
       getAuth, GoogleAuthProvider, signInWithPopup,
       onAuthStateChanged, signOut
     } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
-    // Импортируем initializeFirestore для обхода CORS
     import {
       initializeFirestore, doc, getDoc, setDoc
     } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
@@ -291,13 +290,10 @@
 
     const app = initializeApp(firebaseConfig);
     const auth = getAuth(app);
-    
-    // Принудительный Long Polling для Firestore
     const db = initializeFirestore(app, {
       experimentalForceLongPolling: true,
       useFetchStreams: false,
     });
-    
     const googleProvider = new GoogleAuthProvider();
 
     let state = {
@@ -315,44 +311,17 @@
     const CHART_COLORS = ['#5B8FF9', '#5AD8A6', '#F6BD16', '#E8684A', '#6DC8EC', '#9270CA', '#FF9D4D', '#269A99', '#FF99C3', '#74C0FC'];
 
     // ============ ПРОКСИ ============
-    // Ваш Worker для ЦБ
-    const CBR_PROXY = 'https://finance-ssk.sergey-kochegarov94.workers.dev/?url=';
-    
-    // Публичные прокси для MOEX (обходим ошибку 526)
-    const MOEX_PROXIES = [
-      u => 'https://proxy.cors.dev/' + u,
-      u => 'https://api.allorigins.win/raw?url=' + encodeURIComponent(u),
-      u => 'https://corsproxy.io/?url=' + encodeURIComponent(u),
-    ];
+    // Единый прокси для всех запросов (MOEX и ЦБ)
+    const PROXY_URL = 'https://finance-ssk.sergey-kochegarov94.workers.dev/?url=';
 
     async function fetchTextWithProxy(url) {
-      if (url.includes('iss.moex.com')) {
-        // Сначала пробуем прямой запрос к MOEX (часто срабатывает)
-        try {
-          const resp = await fetch(url);
-          if (resp.ok) return await resp.text();
-        } catch (e) { /* игнорируем, идём в прокси */ }
-
-        // Если прямой не сработал — перебираем прокси
-        let lastErr;
-        for (let i = 0; i < MOEX_PROXIES.length; i++) {
-          try {
-            const proxyUrl = MOEX_PROXIES[i](url);
-            console.log(`[MOEX proxy ${i+1}]`, proxyUrl);
-            const resp = await fetch(proxyUrl);
-            if (!resp.ok) { lastErr = new Error('HTTP ' + resp.status); continue; }
-            const text = await resp.text();
-            if (text && text.length > 20) return text;
-          } catch (e) { lastErr = e; }
-        }
-        throw lastErr || new Error('Все прокси для MOEX недоступны');
-      }
-      
-      // Для ЦБ и остальных — ваш Cloudflare Worker
-      const proxyUrl = CBR_PROXY + encodeURIComponent(url);
+      const proxyUrl = PROXY_URL + encodeURIComponent(url);
+      console.log('[proxy]', proxyUrl);
       const resp = await fetch(proxyUrl);
       if (!resp.ok) throw new Error('HTTP ' + resp.status);
-      return await resp.text();
+      const text = await resp.text();
+      if (!text || text.length < 20) throw new Error('Пустой ответ');
+      return text;
     }
 
     // ============ АУТЕНТИФИКАЦИЯ ============
