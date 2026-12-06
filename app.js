@@ -7,6 +7,7 @@ import {
   exportData
 } from './modules/ui.js';
 
+// Экспорт функций в window для работы inline-кнопок в HTML
 Object.assign(window, {
   handleGoogleLogin, handleLogout, refreshPrices, render,
   toggleCategory,
@@ -15,23 +16,18 @@ Object.assign(window, {
   exportData
 });
 
-document.getElementById('refreshBtn').addEventListener('click', refreshPrices);
-
-initAuthListener();
-
 // Кнопка обновления цен
 document.getElementById('refreshBtn').addEventListener('click', refreshPrices);
 
-window.addEventListener('beforeunload', saveLocalBackup);
-window.addEventListener('pagehide', saveLocalBackup);
-document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'hidden') saveLocalBackup();
-});
-
+// Запуск слушателя авторизации Firebase
 initAuthListener();
-// Регистрация PWA (чтобы можно было установить на телефон)
+
+// ==========================================
+// РЕГИСТРАЦИЯ PWA (Установка на телефон)
+// ==========================================
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('sw.js').catch(err => console.log('SW registration failed:', err));
+    navigator.serviceWorker.register('sw.js')
+      .catch(err => console.log('SW registration failed:', err));
   });
 }
