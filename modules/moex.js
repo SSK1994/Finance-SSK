@@ -1,6 +1,6 @@
 import { state, session } from './state.js';
 import { render, setStatus } from './render.js';
-import { fetchViaRoutes } from './data.js';
+import { fetchViaRoutes, CBR_ROUTES } from './data.js'; // <-- Добавили CBR_ROUTES
 import { saveCloudData } from './firebase.js';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -105,7 +105,8 @@ async function fetchBondData(ticker, type) {
 }
 
 async function fetchCbrRates() {
-  const text = await fetchViaRoutes('cbr', [], 'https://www.cbr.ru/scripts/XML_daily.asp', t => t.includes('<ValCurs'));
+  // Передаем CBR_ROUTES для использования прокси
+  const text = await fetchViaRoutes('cbr', CBR_ROUTES, 'https://www.cbr.ru/scripts/XML_daily.asp', t => t.includes('<ValCurs'));
   const xml = new DOMParser().parseFromString(text, 'text/xml');
   if (xml.querySelector('parsererror')) throw new Error('ошибка разбора XML');
   const rates = { USD: null, CNY: null, date: xml.documentElement.getAttribute('Date') };
