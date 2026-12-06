@@ -1,14 +1,12 @@
 import { WORKER_URL } from './config.js';
 
-const viaWorker = u => WORKER_URL + encodeURIComponent(
-  u.replace(/^https:\/\/iss\.moex\.com/, 'http://iss.moex.com')
-);
+// Для Мосбиржи Worker больше не используем из-за блокировок Cloudflare
 const viaAllOrigins = u => 'https://api.allorigins.win/raw?url=' + encodeURIComponent(u);
 const viaCodetabs = u => 'https://api.codetabs.com/v1/proxy?quest=' + encodeURIComponent(u);
+const viaWorker = u => WORKER_URL + encodeURIComponent(u); // Оставили для ЦБ
 
 export const MOEX_ROUTES = [
   { name: 'напрямую', build: u => u },
-  { name: 'Worker', build: viaWorker },
   { name: 'allorigins', build: viaAllOrigins },
   { name: 'codetabs', build: viaCodetabs },
 ];
@@ -27,7 +25,8 @@ export function resetRouteCache() {
   routeDown = {};
 }
 
-async function fetchWithTimeout(url, ms = 15000) {
+// Уменьшили таймаут до 8 секунд, чтобы быстрее переключаться на запасные прокси
+async function fetchWithTimeout(url, ms = 8000) {
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), ms);
   try { 
