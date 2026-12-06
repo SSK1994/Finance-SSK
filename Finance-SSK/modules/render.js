@@ -1,0 +1,176 @@
+import { state, session } from './state.js';
+import { CHART_COLORS } from './config.js';
+import { getAssetValue, getAssetPriceRub, getAssetChangePct, calculateTotals } from './calc.js';
+
+export function fmtRub(n) {
+  if (n == null || isNaN(n)) return '— ₽';
+  return n.toLocaleString('ru-RU', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' ₽';
+}
+export function fmtRubCompact(n) {
+  if (n == null || isNaN(n)) return '—';
+  const abs = Math.abs(n);
+  if (abs >= 1e6) return (n / 1e6).toFixed(2) + ' млн ₽';
+  if (abs >= 1e3) return (n / 1e3).toFixed(1) + ' тыс ₽';
+  return Math.round(n) + ' ₽';
+}
+export function fmtPct(n) { return n == null ? '—' : (n >= 0 ? '+' : '') + n.toFixed(2) + '%'; }
+export function fmtPctSimple(n) { return n == null ? '—' : n.toFixed(1) + '%'; }
+
+export function setStatus(t, cls) {
+  const el = document.getElementById('statusText');
+  if (!el) return;
+  el.textContent = t;
+  el.className = 'status' + (cls ? ' ' + cls : '');
+}
+
+export function render() {
+  const container = document.getElementById('categoriesContainer');
+  if (!container) return;
+  container.innerHTML = '';
+
+  const { total, dailyChange } = calculateTotals();
+  document.getElementById('totalValue').textContent = fmtRub(total);
+  const changeEl = document.getElementById('dailyChange');
+  changeEl.textContent = (dailyChange >= 0 ? '▲ +' : '▼ ') + fmtRub(Math.abs(dailyChange));
+  changeEl.className = 'change ' + (dailyChange >= 0 ? 'positive' : 'negative');
+  document.getElementById('ratesInfo').innerHTML =
+    `USD: ${state.rates.USD ? state.rates.USD.toFixed(2) + ' ₽' : '—'} &nbsp;|&nbsp; CNY: ${state.rates.CNY ? state.rates.CNY.toFixed(2) + ' ₽' : '—'}`;
+
+  state.categories.forEach(cat => {
+    const catAssets = state.assets.filter(a => a.categoryId === cat.id);
+    let catTotal = 0;
+    catAssets.forEach(a => { catTotal += getAssetValue(a); });
+    const isOpen = (cat.id === session.activeCategoryId);
+
+    const catEl = document.createElement('div');
+    catEl.className = 'category';
+    const header = document.createElement('div');
+    header.className = 'category-header' + (isOpen ? ' open' : '');
+    header.dataset.catId = cat.id;
+    header.innerHTML = `
+      <span class="name">${cat.name} <span style="color:#666;font-weight:400;font-size:13px">(${catAssets.length})</span></span>
+      <div class="header-right">
+        <button class="btn-plus" onclick="event.stopPropagation(); openAddAsset('${cat.id}')" title="Добавить актив">+</button>
+        <span class="arrow">▼</span>
+      </div>`;
+    header.addEventListener('click', () => toggleCategory(cat.id));
+
+    const listEl = document.createElement('div');
+    listEl.className = 'asset-list' + (isOpen ? ' open' : '');
+
+    catAssets.forEach(asset => {
+      const value = getAssetValue(asset);
+      const share = (value != null && catTotal > 0) ? (value / catTotal * 100) : null;
+
+      const itemEl = document.createElement('div');
+      itemEl.className = 'asset-item';
+
+      if (asset.type === 'deposit') {
+        itemEl.innerHTML = `
+          <span class="name">${asset.name || '—'}</span>
+          <span class="qty">—</span>
+          <span class="price">—</span>
+          <span class="chg">—</span>
+          <span class="total">${fmtRub(value)}</span>
+          <span class="share">${share != null ? fmtPctSimple(share) : '—'}</span>
+          <div class="actions">
+            <button class="btn-icon" onclick="openEditAsset('${asset.id}')">✏️</button>
+            <button class="btn-icon" onclick="deleteAsset('${asset.id}')">🗑️</button>
+          </div>`;
+      } else {
+        const priceRub = getAssetPriceRub(asset);
+        const changePct = getAssetChangePct(asset);
+        const changeCls = changePct == null ? '' : (changePct >= 0 ? 'positive' : 'negative');
+        itemEl.innerHTML = `
+          <span class="name">${asset.name || asset.ticker || '—'}</span>
+          <span class="qty">${asset.quantity} шт.</span>
+          <span class="price"><span class="val">${priceRub != null ? fmtRub(priceRub) : '—'}</span></span>
+          <span class="chg ${changeCls}">${changePct != null ? fmtPct(changePct) : '—'}</span>
+          <span class="total">${fmtRub(value)}</span>
+          <span class="share">${share != null ? fmtPctSimple(share) : '—'}</span>
+          <div class="actions">
+            <button class="btn-icon" onclick="openEditAsset('${asset.id}')">✏️</button>
+            <button class="btn-icon" onclick="deleteAsset('${asset.id}')">🗑️</button>
+          </div>`;
+      }
+      listEl.appendChild(itemEl);
+    });
+
+    catEl.appendChild(header);
+    catEl.appendChild(listEl);
+    container.appendChild(catEl);
+  });
+  renderPieChart();
+}
+
+export function toggleCategory(catId) {
+  session.activeCategoryId = (session.activeCategoryId === catId) ? null : catId;
+  document.querySelectorAll('.category').forEach(catEl => {
+    const h = catEl.querySelector('.category-header');
+    const l = catEl.querySelector('.asset-list');
+    const open = h.dataset.catId === session.activeCategoryId;
+    h.classList.toggle('open', open);
+    l.classList.toggle('open', open);
+  });
+  renderPieChart();
+}
+
+export function renderPieChart() {
+  const box = document.getElementById('pieChartContainer');
+  if (!box) return;
+  box.innerHTML = '';
+  let items = [], title = '';
+  if (session.activeCategoryId) {
+    const cat = state.categories.find(c => c.id === session.activeCategoryId);
+    title = cat ? cat.name : 'Класс';
+    items = state.assets.filter(a => a.categoryId === session.activeCategoryId)
+      .map(a => ({ name: a.name || a.ticker || '—', value: getAssetValue(a) }))
+      .filter(x => x.value > 0);
+  } else {
+    title = 'Все классы';
+    items = state.categories.map(cat => {
+      const sum = state.assets.filter(a => a.categoryId === cat.id).reduce((s, a) => s + getAssetValue(a), 0);
+      return { name: cat.name, value: sum };
+    }).filter(x => x.value > 0);
+  }
+  if (items.length === 0) {
+    box.innerHTML = `<div class="pie-chart-title">Распределение: <b>${title}</b></div><div class="empty-chart">Нет данных</div>`;
+    return;
+  }
+  const total = items.reduce((s, x) => s + x.value, 0);
+  const size = 190, cx = size / 2, cy = size / 2, radius = 78, inner = 46;
+  let startAngle = -Math.PI / 2, paths = '';
+  items.forEach((item, i) => {
+    const angle = (item.value / total) * Math.PI * 2;
+    const endAngle = startAngle + angle;
+    const color = CHART_COLORS[i % CHART_COLORS.length];
+    if (angle >= Math.PI * 2 - 0.0001) {
+      paths += `<circle cx="${cx}" cy="${cy}" r="${(radius + inner) / 2}" fill="none" stroke="${color}" stroke-width="${radius - inner}" />`;
+    } else {
+      const x1 = cx + radius * Math.cos(startAngle), y1 = cy + radius * Math.sin(startAngle);
+      const x2 = cx + radius * Math.cos(endAngle), y2 = cy + radius * Math.sin(endAngle);
+      const x3 = cx + inner * Math.cos(endAngle), y3 = cy + inner * Math.sin(endAngle);
+      const x4 = cx + inner * Math.cos(startAngle), y4 = cy + inner * Math.sin(startAngle);
+      const large = angle > Math.PI ? 1 : 0;
+      paths += `<path d="M ${x1} ${y1} A ${radius} ${radius} 0 ${large} 1 ${x2} ${y2} L ${x3} ${y3} A ${inner} ${inner} 0 ${large} 0 ${x4} ${y4} Z" fill="${color}" />`;
+    }
+    startAngle = endAngle;
+  });
+  const svg = `<svg viewBox="0 0 ${size} ${size}" width="${size}" height="${size}">${paths}</svg>`;
+  const legend = items.map((item, i) => {
+    const pct = (item.value / total * 100).toFixed(1);
+    const color = CHART_COLORS[i % CHART_COLORS.length];
+    return `<div class="legend-row">
+      <span class="legend-color" style="background:${color};"></span>
+      <span class="legend-name">${item.name}</span>
+      <span class="legend-value">${fmtRubCompact(item.value)}</span>
+      <span class="legend-pct">${pct}%</span>
+    </div>`;
+  }).join('');
+  box.innerHTML = `
+    <div class="pie-chart-title">Распределение: <b>${title}</b> · Всего: <b>${fmtRubCompact(total)}</b></div>
+    <div class="pie-chart-body">
+      <div class="pie-chart-svg-wrap">${svg}</div>
+      <div class="pie-chart-legend">${legend}</div>
+    </div>`;
+}
