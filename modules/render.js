@@ -36,7 +36,6 @@ export function render() {
   document.getElementById('ratesInfo').innerHTML =
     `USD: ${state.rates.USD ? state.rates.USD.toFixed(2) + ' ₽' : '—'} &nbsp;|&nbsp; CNY: ${state.rates.CNY ? state.rates.CNY.toFixed(2) + ' ₽' : '—'}`;
 
-  // Сортировка категорий по убыванию суммы
   const sortedCategories = [...state.categories].sort((a, b) => {
     const sumA = state.assets.filter(x => x.categoryId === a.id).reduce((s, x) => s + getAssetValue(x), 0);
     const sumB = state.assets.filter(x => x.categoryId === b.id).reduce((s, x) => s + getAssetValue(x), 0);
@@ -71,38 +70,23 @@ export function render() {
     catAssets.forEach(asset => {
       const value = getAssetValue(asset);
       const share = (value != null && catTotal > 0) ? (value / catTotal * 100) : null;
+      const priceRub = getAssetPriceRub(asset);
+      const changePct = getAssetChangePct(asset);
+      const changeCls = changePct == null ? '' : (changePct >= 0 ? 'positive' : 'negative');
 
       const itemEl = document.createElement('div');
       itemEl.className = 'asset-item';
-
-      if (asset.type === 'deposit') {
-        itemEl.innerHTML = `
-          <span class="name">${asset.name || '—'}</span>
-          <span class="qty">—</span>
-          <span class="price">—</span>
-          <span class="chg">—</span>
-          <span class="total">${fmtRub(value)}</span>
-          <span class="share">${share != null ? fmtPctSimple(share) : '—'}</span>
-          <div class="actions">
-            <button class="btn-icon" onclick="openEditAsset('${asset.id}')">✏️</button>
-            <button class="btn-icon" onclick="deleteAsset('${asset.id}')">🗑️</button>
-          </div>`;
-      } else {
-        const priceRub = getAssetPriceRub(asset);
-        const changePct = getAssetChangePct(asset);
-        const changeCls = changePct == null ? '' : (changePct >= 0 ? 'positive' : 'negative');
-        itemEl.innerHTML = `
-          <span class="name">${asset.name || asset.ticker || '—'}</span>
-          <span class="qty">${asset.quantity} шт.</span>
-          <span class="price"><span class="val">${priceRub != null ? fmtRub(priceRub) : '—'}</span></span>
-          <span class="chg ${changeCls}">${changePct != null ? fmtPct(changePct) : '—'}</span>
-          <span class="total">${fmtRub(value)}</span>
-          <span class="share">${share != null ? fmtPctSimple(share) : '—'}</span>
-          <div class="actions">
-            <button class="btn-icon" onclick="openEditAsset('${asset.id}')">✏️</button>
-            <button class="btn-icon" onclick="deleteAsset('${asset.id}')">🗑️</button>
-          </div>`;
-      }
+      itemEl.innerHTML = `
+        <span class="name">${asset.name || asset.ticker || '—'}</span>
+        <span class="qty">${asset.quantity} шт.</span>
+        <span class="price"><span class="val">${priceRub != null ? fmtRub(priceRub) : '—'}</span></span>
+        <span class="chg ${changeCls}">${changePct != null ? fmtPct(changePct) : '—'}</span>
+        <span class="total">${fmtRub(value)}</span>
+        <span class="share">${share != null ? fmtPctSimple(share) : '—'}</span>
+        <div class="actions">
+          <button class="btn-icon" onclick="openEditAsset('${asset.id}')">✏️</button>
+          <button class="btn-icon" onclick="deleteAsset('${asset.id}')">🗑️</button>
+        </div>`;
       listEl.appendChild(itemEl);
     });
 
@@ -133,7 +117,6 @@ export function renderPieChart() {
   let items = [], title = '';
 
   if (session.activeCategoryId) {
-    // ВНУТРИ КЛАССА: динамические цвета (CHART_COLORS)
     const cat = state.categories.find(c => c.id === session.activeCategoryId);
     title = cat ? cat.name : 'Класс';
     
@@ -147,7 +130,6 @@ export function renderPieChart() {
       color: CHART_COLORS[i % CHART_COLORS.length]
     }));
   } else {
-    // ВСЕ КЛАССЫ: фиксированные цвета по типам (CATEGORY_COLORS)
     title = 'Все классы';
     
     let rawItems = state.categories.map(cat => {
