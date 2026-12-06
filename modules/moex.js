@@ -1,6 +1,6 @@
 import { state, session } from './state.js';
 import { render, setStatus } from './render.js';
-import { fetchViaRoutes, resetRouteCache, MOEX_ROUTES, CBR_ROUTES } from './data.js';
+import { fetchViaRoutes, fetchJSONP, resetRouteCache, CBR_ROUTES } from './data.js';
 import { saveCloudData } from './firebase.js';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -14,36 +14,45 @@ const anyNum = v => {
   const n = parseFloat(String(v).replace(',', '.'));
   return isFinite(n) ? n : null;
 };
+const livePrice = r => posNum(r?.LAST) ?? posNum(r?.LCURRENTPRICE) ?? posNum(r?.MARKETPRICE);
 
-async function fetchMoex(url, blockIds) {
-  const text = await fetchViaRoutes('moex', MOEX_ROUTES, url, t => t.includes('<data'));
-  const xml = new DOMParser().parseFromString(text, 'text/xml');
-  if (xml.querySelector('parsererror')) throw new Error('ошибка разбора XML');
+// Парсер JSON от Мосбиржи
+async function fetchMoexJson(url) {
+  const data = await fetchJSONP(url);
   const out = {};
-  for (const id of blockIds) {
-    out[id] = [...xml.querySelectorAll(`data[id="${id}"] rows row`)].map(row => {
-      const o = {};
-      for (const a of row.attributes) o[a.name] = a.value;
-      return o;
+  // В JSON-ответе Мосбиржи данные лежат в массиве data
+  if (data && data.length >= 2) {
+    data.forEach(block => {
+      if (block && typeof block === 'object') {
+        const blockName = Object.keys(block)[0];
+        if (blockName === 'securities' || blockName === 'marketdata') {
+          const root = block[blockName];
+          if (root && root.data) {
+            const cols = root.columns;
+            out[blockName] = root.data.map(row => {
+              const obj = {};
+              cols.forEach((c, i) => obj[c] = row[i]);
+              return obj;
+            });
+          }
+        }
+      }
     });
   }
   return out;
 }
 
-// Новая логика: запрашиваем котировки по одному тикеру
 async function fetchAllStockPrices(tickers) {
   const prices = {}, errors = [];
   
   for (const ticker of tickers) {
     let success = false;
     
-    // Сначала пробуем основную доску TQBR
     const urlTqbr = `https://iss.moex.com/iss/engines/stock/markets/shares/boards/TQBR/securities/${ticker}.xml?iss.meta=off&iss.only=securities,marketdata&securities.columns=SECID,PREVPRICE&marketdata.columns=SECID,LAST,MARKETPRICE,LASTCHANGEPRCNT`;
-    
     try {
-      const data = await fetchMoex(urlTqbr, ['securities', 'marketdata']);
-      const sec = data.securities[0] || {};
-      const md = data.marketdata[0] || {};
+      const data = await fetchMoexJson(urlTqbr);
+      const sec = data.securities?.[0] || {};
+      const md = data.marketdata?.[0] || {};
       
       const live = posNum(md.LAST) ?? posNum(md.MARKETPRICE);
       if (live != null) {
@@ -56,27 +65,22 @@ async function fetchAllStockPrices(tickers) {
           success = true;
         }
       }
-    } catch (e) {
-      // Если TQBR не ответил, идем в fallback (TQTF)
-    }
+    } catch (e) {}
 
-    // Если TQBR не дал результата, пробуем TQTF (для ETF и выходных дней)
     if (!success) {
       const urlTqtf = `https://iss.moex.com/iss/engines/stock/markets/shares/boards/TQTF/securities/${ticker}.xml?iss.meta=off&iss.only=securities,marketdata&securities.columns=SECID,PREVPRICE&marketdata.columns=SECID,LAST,MARKETPRICE,LASTCHANGEPRCNT`;
       try {
-        const data = await fetchMoex(urlTqtf, ['securities', 'marketdata']);
-        const sec = data.securities[0] || {};
-        const md = data.marketdata[0] || {};
+        const data = await fetchMoexJson(urlTqtf);
+        const sec = data.securities?.[0] || {};
+        const md = data.marketdata?.[0] || {};
         
         const live = posNum(md.LAST) ?? posNum(md.MARKETPRICE);
         if (live != null) {
           prices[ticker] = { price: live, changePct: anyNum(md.LASTCHANGEPRCNT), source: 'TQTF' };
-          success = true;
         } else {
           const prev = posNum(sec.PREVPRICE);
           if (prev != null) {
             prices[ticker] = { price: prev, changePct: null, source: 'TQTF (закрытие)' };
-            success = true;
           }
         }
       } catch (e) {
@@ -84,8 +88,7 @@ async function fetchAllStockPrices(tickers) {
       }
     }
     
-    // Пауза 300мс, чтобы Мосбиржа не блокировала за частые запросы
-    await sleep(300); 
+    await sleep(250); 
   }
   
   return { prices, errors };
@@ -93,14 +96,15 @@ async function fetchAllStockPrices(tickers) {
 
 async function fetchBondData(ticker, type) {
   const url = `https://iss.moex.com/iss/engines/stock/markets/bonds/securities/${encodeURIComponent(ticker)}.xml?iss.meta=off&iss.only=securities,marketdata`;
-  const { securities, marketdata } = await fetchMoex(url, ['securities', 'marketdata']);
+  const data = await fetchMoexJson(url);
+  const securities = data.securities || [];
+  const marketdata = data.marketdata || [];
+  
   if (securities.length === 0 && marketdata.length === 0) throw new Error('не найдена среди облигаций MOEX');
 
   const preferred = (type === 'linker') ? 'TQOB' : 'TQCB';
   const boards = [...new Set([...marketdata, ...securities].map(r => r.BOARDID).filter(Boolean))];
-  const board = boards.includes(preferred)
-    ? preferred
-    : (marketdata.find(r => livePrice(r) != null)?.BOARDID || boards[0]);
+  const board = boards.includes(preferred) ? preferred : (marketdata.find(r => livePrice(r) != null)?.BOARDID || boards[0]);
   const md = marketdata.find(r => r.BOARDID === board) || {};
   const sec = securities.find(r => r.BOARDID === board) || {};
 
@@ -115,8 +119,6 @@ async function fetchBondData(ticker, type) {
     accruedInt: anyNum(sec.ACCRUEDINT)
   };
 }
-
-const livePrice = r => posNum(r?.LAST) ?? posNum(r?.LCURRENTPRICE) ?? posNum(r?.MARKETPRICE);
 
 async function fetchCbrRates() {
   const text = await fetchViaRoutes('cbr', CBR_ROUTES, 'https://www.cbr.ru/scripts/XML_daily.asp', t => t.includes('<ValCurs'));
@@ -160,8 +162,6 @@ export async function refreshPrices() {
         const p = prices[a.ticker];
         if (p) { state.lastPrices[a.id] = { ...p, ts: Date.now() }; ok++; }
       }
-      const missing = tickers.filter(t => !prices[t]);
-      if (missing.length && errors.length === 0) problems.push('Без цены: ' + missing.join(', '));
       summary.push(`котировки ${ok}/${stockAssets.length}`);
     }
 
@@ -175,7 +175,7 @@ export async function refreshPrices() {
         } catch (e) {
           problems.push(`${asset.ticker}: ${e.message}`);
         }
-        await sleep(300);
+        await sleep(250);
       }
     }
 
@@ -193,11 +193,7 @@ export async function refreshPrices() {
       for (const asset of bondAssets) {
         const d = bondRaw[asset.id];
         if (!d) continue;
-        let fv;
-        if (asset.type === 'bond') fv = 1000;
-        else if (asset.type === 'linker') fv = d.faceValue ?? 1000;
-        else fv = asset.faceValue ?? d.faceValue ?? 1000;
-
+        let fv = asset.type === 'bond' ? 1000 : (asset.type === 'linker' ? (d.faceValue ?? 1000) : (asset.faceValue ?? d.faceValue ?? 1000));
         let rate = 1;
         if (asset.type === 'currency_bond') {
           const cur = asset.bondCurrency || 'USD';
@@ -207,7 +203,6 @@ export async function refreshPrices() {
 
         const accrued = d.accruedInt ?? 0;
         const fullPriceRub = (d.price * fv / 100) * rate + accrued;
-
         let changePct = null;
         if (!d.priceIsPrev && d.prevPrice) changePct = (d.price - d.prevPrice) / d.prevPrice * 100;
 
