@@ -107,33 +107,29 @@ export async function refreshPrices() {
   const problems = [];
   const summary = [];
   try {
-    // ============ ФАЗА 1: КОТИРОВКИ MOEX ============
-
-    // Рубли (тикер "1" в Акциях и Кэше)
     state.assets.forEach(a => {
-      if ((a.type === 'stock' || a.type === 'cash') && a.ticker === '1') {
+      if ((a.type === 'stock' || a.type === 'cash' || a.type === 'deposit') && a.ticker === '1') {
         state.lastPrices[a.id] = { price: 1, changePct: null, source: 'рубль', ts: Date.now() };
       }
     });
 
-    // Акции и Кэш
-    const stockAssets = state.assets.filter(a => (a.type === 'stock' || a.type === 'cash') && a.ticker && a.ticker !== '1');
+    // Добавили deposit сюда
+    const stockAssets = state.assets.filter(a => (a.type === 'stock' || a.type === 'cash' || a.type === 'deposit') && a.ticker && a.ticker !== '1');
     if (stockAssets.length > 0) {
       const tickers = [...new Set(stockAssets.map(a => a.ticker))];
-      setStatus(`Загрузка котировок акций (${tickers.length})...`);
+      setStatus(`Загрузка котировок (${tickers.length})...`);
       const { prices, errors } = await fetchAllStockPrices(tickers);
-      errors.forEach(e => problems.push('Акции, ' + e));
+      errors.forEach(e => problems.push('Котировки, ' + e));
       let ok = 0;
       for (const a of stockAssets) {
         const p = prices[a.ticker];
         if (p) { state.lastPrices[a.id] = { ...p, ts: Date.now() }; ok++; }
       }
       const missing = tickers.filter(t => !prices[t]);
-      if (missing.length && errors.length === 0) problems.push('Акции без цены: ' + missing.join(', '));
-      summary.push(`акции ${ok}/${stockAssets.length}`);
+      if (missing.length && errors.length === 0) problems.push('Без цены: ' + missing.join(', '));
+      summary.push(`котировки ${ok}/${stockAssets.length}`);
     }
 
-    // Облигации — сначала собираем сырые данные, пересчёт в рубли будет после курсов ЦБ
     const bondAssets = state.assets.filter(a => (a.type === 'bond' || a.type === 'linker' || a.type === 'currency_bond') && a.ticker);
     const bondRaw = {};
     if (bondAssets.length > 0) {
@@ -148,7 +144,6 @@ export async function refreshPrices() {
       }
     }
 
-    // ============ ФАЗА 2: КУРСЫ ЦБ ============
     setStatus('Загрузка курсов ЦБ...');
     try {
       const nr = await fetchCbrRates();
@@ -158,7 +153,6 @@ export async function refreshPrices() {
       state.rates = { USD: nr.USD ?? state.rates.USD ?? null, CNY: nr.CNY ?? state.rates.CNY ?? null, date: nr.date };
     } catch (e) { problems.push('Курсы ЦБ: ' + e.message); }
 
-    // ============ ФАЗА 3: РАСЧЁТ ОБЛИГАЦИЙ С УЧЁТОМ КУРСОВ ============
     if (bondAssets.length > 0) {
       let ok = 0;
       for (const asset of bondAssets) {
@@ -191,9 +185,6 @@ export async function refreshPrices() {
       }
       summary.push(`облигации ${ok}/${bondAssets.length}`);
     }
-
-    const deposits = state.assets.filter(a => a.type === 'deposit');
-    if (deposits.length > 0) summary.push(`вклады ${deposits.length}`);
 
     render();
     saveCloudData();
