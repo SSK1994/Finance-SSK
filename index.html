@@ -19,45 +19,25 @@
     .topbar-right { display: flex; align-items: center; gap: 8px; }
     .topbar-user { font-size: 12px; color: #888; max-width: 140px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .topbar .btn-icon { padding: 6px 8px; font-size: 14px; }
-    .summary {
-      background: linear-gradient(135deg, #1e1e3a, #2a2a4a);
-      border-radius: 16px; padding: 20px; margin-bottom: 20px;
-      border: 1px solid #3a3a5a;
-    }
+    .summary { background: linear-gradient(135deg, #1e1e3a, #2a2a4a); border-radius: 16px; padding: 20px; margin-bottom: 20px; border: 1px solid #3a3a5a; }
     .summary-label { font-size: 12px; color: #888; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 4px; }
     .summary .total { font-size: 32px; font-weight: 700; color: #fff; }
     .summary .change { font-size: 20px; font-weight: 600; margin-top: 4px; }
     .change.positive { color: #4caf50; }
     .change.negative { color: #f44336; }
     .rates { display: flex; gap: 16px; margin-top: 14px; font-size: 14px; color: #aaa; padding-top: 12px; border-top: 1px solid #2a2a4a; }
-    .category {
-      background: #1a1a2e; border-radius: 12px; margin-bottom: 12px;
-      border: 1px solid #2a2a4a; overflow: hidden;
-    }
-    .category-header {
-      display: flex; align-items: center; justify-content: space-between;
-      padding: 14px 16px; cursor: pointer; user-select: none;
-      background: #16213e; transition: background 0.2s;
-    }
+    .category { background: #1a1a2e; border-radius: 12px; margin-bottom: 12px; border: 1px solid #2a2a4a; overflow: hidden; }
+    .category-header { display: flex; align-items: center; justify-content: space-between; padding: 14px 16px; cursor: pointer; user-select: none; background: #16213e; transition: background 0.2s; }
     .category-header:hover { background: #1e2a4a; }
     .category-header .name { font-weight: 600; font-size: 16px; }
     .header-right { display: flex; align-items: center; gap: 10px; }
     .category-header .arrow { transition: transform 0.2s; color: #888; }
     .category-header.open .arrow { transform: rotate(180deg); }
-    .btn-plus {
-      width: 28px; height: 28px; border-radius: 50%;
-      background: #2a3a6a; color: #7eb8ff; border: 1px solid #3a4a8a;
-      font-size: 18px; line-height: 1; cursor: pointer;
-      display: flex; align-items: center; justify-content: center;
-      padding: 0; transition: background 0.2s;
-    }
+    .btn-plus { width: 28px; height: 28px; border-radius: 50%; background: #2a3a6a; color: #7eb8ff; border: 1px solid #3a4a8a; font-size: 18px; line-height: 1; cursor: pointer; display: flex; align-items: center; justify-content: center; padding: 0; transition: background 0.2s; }
     .btn-plus:hover { background: #3a4a8a; color: #fff; }
     .asset-list { display: none; padding: 8px 0; }
     .asset-list.open { display: block; }
-    .asset-item {
-      display: flex; align-items: center; padding: 10px 16px;
-      border-bottom: 1px solid #222; gap: 10px;
-    }
+    .asset-item { display: flex; align-items: center; padding: 10px 16px; border-bottom: 1px solid #222; gap: 10px; }
     .asset-item:last-child { border-bottom: none; }
     .asset-item .name { font-weight: 600; color: #e0e0e0; flex: 2; min-width: 90px; }
     .asset-item .qty { color: #888; font-size: 13px; min-width: 60px; text-align: right; }
@@ -69,48 +49,21 @@
     .asset-item .total { font-weight: 600; color: #fff; min-width: 90px; text-align: right; }
     .asset-item .share { color: #7eb8ff; font-size: 13px; min-width: 45px; text-align: right; }
     .asset-item .actions { display: flex; gap: 4px; }
-    .btn-icon {
-      background: none; border: 1px solid #333; color: #aaa;
-      border-radius: 6px; padding: 4px 6px; cursor: pointer; font-size: 11px;
-    }
+    .btn-icon { background: none; border: 1px solid #333; color: #aaa; border-radius: 6px; padding: 4px 6px; cursor: pointer; font-size: 11px; }
     .btn-icon:hover { border-color: #7eb8ff; color: #7eb8ff; }
-    .btn {
-      background: #16213e; color: #7eb8ff; border: 1px solid #2a3a6a;
-      border-radius: 10px; padding: 12px 20px; cursor: pointer;
-      font-size: 15px; font-weight: 600; width: 100%; margin-top: 8px;
-      transition: background 0.2s;
-    }
+    .btn { background: #16213e; color: #7eb8ff; border: 1px solid #2a3a6a; border-radius: 10px; padding: 12px 20px; cursor: pointer; font-size: 15px; font-weight: 600; width: 100%; margin-top: 8px; transition: background 0.2s; }
     .btn:hover { background: #1e2a5a; }
-    .btn-refresh {
-      position: fixed; bottom: 16px; left: 16px; right: 16px;
-      max-width: 768px; margin: 0 auto; z-index: 50;
-      background: #2a3a6a; border-color: #3a4a8a; color: #fff;
-    }
+    .btn-refresh { position: fixed; bottom: 16px; left: 16px; right: 16px; max-width: 768px; margin: 0 auto; z-index: 50; background: #2a3a6a; border-color: #3a4a8a; color: #fff; }
     .btn-refresh:hover { background: #3a4a8a; }
-    .btn-google {
-      background: #fff; color: #333; border: 1px solid #dadce0;
-      display: flex; align-items: center; justify-content: center; gap: 10px;
-      font-weight: 600; font-size: 15px; padding: 12px 20px;
-    }
+    .btn-google { background: #fff; color: #333; border: 1px solid #dadce0; display: flex; align-items: center; justify-content: center; gap: 10px; font-weight: 600; font-size: 15px; padding: 12px 20px; }
     .btn-google:hover { background: #f5f5f5; }
     .btn-google svg { width: 20px; height: 20px; flex-shrink: 0; }
-    .modal-overlay {
-      display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.7);
-      z-index: 100; align-items: center; justify-content: center; padding: 20px;
-    }
+    .modal-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.7); z-index: 100; align-items: center; justify-content: center; padding: 20px; }
     .modal-overlay.active { display: flex; }
-    .modal {
-      background: #1a1a2e; border-radius: 16px; padding: 24px;
-      width: 100%; max-width: 400px; border: 1px solid #2a2a4a;
-      max-height: 90vh; overflow-y: auto;
-    }
+    .modal { background: #1a1a2e; border-radius: 16px; padding: 24px; width: 100%; max-width: 400px; border: 1px solid #2a2a4a; max-height: 90vh; overflow-y: auto; }
     .modal h3 { margin-bottom: 16px; color: #fff; }
     .modal label { display: block; font-size: 13px; color: #888; margin-bottom: 4px; margin-top: 12px; }
-    .modal input, .modal select {
-      width: 100%; padding: 10px 12px; border-radius: 8px;
-      border: 1px solid #333; background: #0f0f1a; color: #e0e0e0;
-      font-size: 15px; outline: none;
-    }
+    .modal input, .modal select { width: 100%; padding: 10px 12px; border-radius: 8px; border: 1px solid #333; background: #0f0f1a; color: #e0e0e0; font-size: 15px; outline: none; }
     .modal input:focus, .modal select:focus { border-color: #7eb8ff; }
     .modal .modal-actions { display: flex; gap: 8px; margin-top: 20px; }
     .modal .modal-actions .btn { margin-top: 0; }
@@ -120,30 +73,18 @@
     .status.warn { color: #ff9800; }
     .hidden { display: none; }
 
-    #authScreen {
-      max-width: 360px; margin: 80px auto;
-      background: #1a1a2e; border-radius: 16px; padding: 32px;
-      border: 1px solid #2a2a4a; text-align: center;
-    }
+    #authScreen { max-width: 360px; margin: 80px auto; background: #1a1a2e; border-radius: 16px; padding: 32px; border: 1px solid #2a2a4a; text-align: center; }
     #authScreen h2 { color: #fff; margin-bottom: 8px; font-size: 22px; }
     #authScreen .auth-subtitle { color: #888; font-size: 13px; margin-bottom: 24px; }
     #authError { color: #f44336; font-size: 13px; text-align: center; margin-top: 16px; min-height: 18px; }
 
-    .pie-chart-box {
-      background: #1a1a2e; border-radius: 12px; padding: 16px;
-      margin-bottom: 12px; border: 1px solid #2a2a4a;
-    }
+    .pie-chart-box { background: #1a1a2e; border-radius: 12px; padding: 16px; margin-bottom: 12px; border: 1px solid #2a2a4a; }
     .pie-chart-title { font-size: 13px; color: #888; margin-bottom: 10px; }
     .pie-chart-title b { color: #fff; }
-    .pie-chart-body {
-      display: flex; flex-wrap: wrap; gap: 20px; align-items: center; justify-content: center;
-    }
+    .pie-chart-body { display: flex; flex-wrap: wrap; gap: 20px; align-items: center; justify-content: center; }
     .pie-chart-svg-wrap { flex-shrink: 0; }
     .pie-chart-legend { flex: 1; min-width: 220px; }
-    .legend-row {
-      display: flex; align-items: center; gap: 8px;
-      padding: 6px 0; border-bottom: 1px solid #222; font-size: 13px;
-    }
+    .legend-row { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid #222; font-size: 13px; }
     .legend-row:last-child { border-bottom: none; }
     .legend-color { width: 12px; height: 12px; border-radius: 3px; flex-shrink: 0; }
     .legend-name { flex: 1; }
@@ -153,9 +94,7 @@
 
     @media (max-width: 650px) {
       .asset-item { flex-wrap: wrap; }
-      .asset-item .qty, .asset-item .price, .asset-item .chg, .asset-item .total, .asset-item .share {
-        text-align: left; min-width: auto;
-      }
+      .asset-item .qty, .asset-item .price, .asset-item .chg, .asset-item .total, .asset-item .share { text-align: left; min-width: auto; }
     }
   </style>
 </head>
@@ -205,11 +144,21 @@
     <button class="btn btn-refresh" id="refreshBtn">🔄 Обновить цены</button>
   </div>
 
+  <!-- Модалка категории -->
   <div class="modal-overlay" id="categoryModal">
     <div class="modal">
       <h3>Новый класс активов</h3>
       <label>Название</label>
-      <input type="text" id="categoryNameInput" placeholder="Например: Акции, Валюта, Облигации">
+      <input type="text" id="categoryNameInput" placeholder="Например: Акции, Вклады, Мои ОФЗ">
+      <label>Тип активов</label>
+      <select id="categoryTypeSelect">
+        <option value="stock">Акции</option>
+        <option value="bond">Облигации (номинал 1000, валюта RUB)</option>
+        <option value="currency_bond">Валютные облигации</option>
+        <option value="linker">Линкеры (номинал с MOEX)</option>
+        <option value="deposit">Вклады</option>
+        <option value="cash">Кэш</option>
+      </select>
       <div class="modal-actions">
         <button class="btn btn-secondary" onclick="closeCategoryModal()">Отмена</button>
         <button class="btn" onclick="saveCategory()">Сохранить</button>
@@ -217,6 +166,7 @@
     </div>
   </div>
 
+  <!-- Модалка актива -->
   <div class="modal-overlay" id="assetModal">
     <div class="modal">
       <h3 id="assetModalTitle">Новый актив</h3>
@@ -225,38 +175,26 @@
       <label>Название</label>
       <input type="text" id="assetNameInput" placeholder="Например: Сбербанк, ОФЗ 26238">
 
-      <label>Тикер / ISIN (для загрузки цены с MOEX)</label>
-      <input type="text" id="assetTickerInput" placeholder="SBER, SU26238RMFS4...">
+      <div id="depositFields" class="hidden">
+        <label>Сумма вклада, ₽</label>
+        <input type="number" id="assetAmountInput" placeholder="100000" step="any" min="0">
+      </div>
 
-      <label>Количество</label>
-      <input type="number" id="assetQtyInput" placeholder="10" step="any" min="0">
+      <div id="tickerFields">
+        <label id="tickerLabel">Тикер / ISIN</label>
+        <input type="text" id="assetTickerInput" placeholder="SBER, SU26238RMFS4...">
+        <label>Количество</label>
+        <input type="number" id="assetQtyInput" placeholder="10" step="any" min="0">
+      </div>
 
-      <label>Валюта актива</label>
-      <select id="assetCurrencySelect">
-        <option value="RUB">RUB (₽)</option>
-        <option value="USD">USD ($)</option>
-        <option value="CNY">CNY (¥)</option>
-      </select>
-
-      <div id="bondFields" class="hidden">
-        <label>Тип облигации</label>
-        <select id="assetBondTypeSelect">
-          <option value="linker">Линкер</option>
-          <option value="ofz">ОФЗ</option>
-          <option value="corporate">Корпоративная (рублёвая)</option>
-          <option value="currency_bond">Валютная</option>
+      <div id="currencyBondFields" class="hidden">
+        <label>Валюта номинала</label>
+        <select id="assetBondCurrencySelect">
+          <option value="USD">USD ($)</option>
+          <option value="CNY">CNY (¥)</option>
         </select>
-
-        <label>Номинал (оставьте пустым — подтянется с MOEX для линкеров)</label>
+        <label>Номинал</label>
         <input type="number" id="assetFaceValueInput" placeholder="1000" step="any" min="0">
-
-        <div id="bondCurrencyField" class="hidden">
-          <label>Валюта номинала</label>
-          <select id="assetBondCurrencySelect">
-            <option value="USD">USD ($)</option>
-            <option value="CNY">CNY (¥)</option>
-          </select>
-        </div>
       </div>
 
       <div class="modal-actions">
@@ -289,7 +227,6 @@
     const app = initializeApp(firebaseConfig);
     const auth = getAuth(app);
 
-    // Firestore с локальным кешем и Long Polling
     let db;
     try {
       db = initializeFirestore(app, {
@@ -298,19 +235,21 @@
         useFetchStreams: false
       });
     } catch (e) {
-      console.warn("Persistent cache unavailable, fallback to memory:", e);
       try {
-        db = initializeFirestore(app, {
-          experimentalForceLongPolling: true,
-          useFetchStreams: false
-        });
-      } catch (e2) {
-        console.error("Firestore init failed entirely:", e2);
-        db = null;
-      }
+        db = initializeFirestore(app, { experimentalForceLongPolling: true, useFetchStreams: false });
+      } catch (e2) { db = null; }
     }
 
     const googleProvider = new GoogleAuthProvider();
+
+    const DEFAULT_CATEGORIES = [
+      { id: 'cat_stocks', name: 'Акции', type: 'stock' },
+      { id: 'cat_bonds', name: 'Облигации', type: 'bond' },
+      { id: 'cat_currency', name: 'Валюта', type: 'currency_bond' },
+      { id: 'cat_linkers', name: 'Линкеры', type: 'linker' },
+      { id: 'cat_deposits', name: 'Вклады', type: 'deposit' },
+      { id: 'cat_cash', name: 'Кэш', type: 'cash' }
+    ];
 
     let state = {
       categories: [],
@@ -323,16 +262,13 @@
     let activeCategoryId = null;
     let currentUser = null;
     let saveTimeout = null;
-    let cloudAvailable = true; // если стало false — больше не пытаемся, чтобы не спамить
 
     const CHART_COLORS = ['#5B8FF9', '#5AD8A6', '#F6BD16', '#E8684A', '#6DC8EC', '#9270CA', '#FF9D4D', '#269A99', '#FF99C3', '#74C0FC'];
     const STORAGE_BACKUP_KEY = 'finance_state_backup';
 
     // ============ МАРШРУТЫ ЗАГРУЗКИ ============
     const WORKER = 'https://finance-ssk.sergey-kochegarov94.workers.dev/?url=';
-    const viaWorker = u => WORKER + encodeURIComponent(
-      u.replace(/^https:\/\/iss\.moex\.com/, 'http://iss.moex.com')
-    );
+    const viaWorker = u => WORKER + encodeURIComponent(u.replace(/^https:\/\/iss\.moex\.com/, 'http://iss.moex.com'));
     const viaAllOrigins = u => 'https://api.allorigins.win/raw?url=' + encodeURIComponent(u);
     const viaCorsProxy = u => 'https://corsproxy.io/?url=' + encodeURIComponent(u);
 
@@ -356,7 +292,7 @@
     }
 
     async function fetchViaRoutes(setName, routes, url, looksValid) {
-      if (routeDown[setName]) throw new Error('нет связи ни по одному маршруту (см. выше)');
+      if (routeDown[setName]) throw new Error('нет связи ни по одному маршруту');
       const first = lastGoodRoute[setName] ?? 0;
       const order = [first, ...routes.map((_, i) => i).filter(i => i !== first)];
       const errors = [];
@@ -379,6 +315,22 @@
       throw new Error(errors.join('; '));
     }
 
+    // ============ ТИПЫ КАТЕГОРИЙ ============
+    function guessType(name) {
+      const n = (name || '').toLowerCase();
+      if (n.includes('вклад') || n.includes('депозит')) return 'deposit';
+      if (n.includes('кэш') || n.includes('нал')) return 'cash';
+      if (n.includes('линкер')) return 'linker';
+      if (n.includes('валют')) return 'currency_bond';
+      if (n.includes('облиг') || n.includes('bond')) return 'bond';
+      return 'stock';
+    }
+
+    function getCategoryType(cat) {
+      if (!cat) return 'stock';
+      return cat.type || guessType(cat.name);
+    }
+
     // ============ АУТЕНТИФИКАЦИЯ ============
     window.handleGoogleLogin = async () => {
       const errorEl = document.getElementById('authError');
@@ -394,7 +346,6 @@
           'auth/operation-not-allowed': 'Провайдер Google не включён в Firebase Console.'
         };
         errorEl.textContent = messages[e.code] || e.message;
-        console.error('Google auth error:', e);
       }
     };
 
@@ -416,7 +367,6 @@
         document.getElementById('appScreen').classList.add('hidden');
         document.getElementById('userEmail').textContent = '';
         state = { categories: [], assets: [], rates: { USD: null, CNY: null }, prevRates: { USD: null, CNY: null }, lastPrices: {} };
-        cloudAvailable = true;
       }
     });
 
@@ -424,27 +374,20 @@
     async function loadCloudData() {
       if (!currentUser) return;
 
-      // 1. Мгновенно показываем локальную копию
       try {
         const raw = localStorage.getItem(STORAGE_BACKUP_KEY);
         if (raw) {
           const cached = JSON.parse(raw);
-          state = {
-            categories: cached.categories || [],
-            assets: cached.assets || [],
-            rates: cached.rates || { USD: null, CNY: null },
-            prevRates: cached.prevRates || { USD: null, CNY: null },
-            lastPrices: cached.lastPrices || {}
-          };
+          state = { categories: cached.categories || [], assets: cached.assets || [], rates: cached.rates || { USD: null, CNY: null }, prevRates: cached.prevRates || { USD: null, CNY: null }, lastPrices: cached.lastPrices || {} };
+          normalizeCategories();
           render();
         }
-      } catch (e) { console.warn('localStorage load failed:', e); }
+      } catch (e) { console.warn('localStorage load:', e); }
 
-      // 2. Синхронизация с Firestore
-      if (!db || !cloudAvailable) {
+      if (!db) {
         ensureInitialCategories();
         render();
-        setStatus('Работа в локальном режиме (облако недоступно)', 'warn');
+        setStatus('Работа в локальном режиме', 'warn');
         refreshPrices();
         return;
       }
@@ -453,18 +396,15 @@
       try {
         const ref = doc(db, 'users', currentUser.uid);
         const snap = await getDoc(ref);
-
         if (snap.exists()) {
           const cloud = snap.data();
           if (cloud.categories?.length || cloud.assets?.length) {
-            state = {
-              categories: cloud.categories || [],
-              assets: cloud.assets || [],
-              rates: cloud.rates || { USD: null, CNY: null },
-              prevRates: cloud.prevRates || { USD: null, CNY: null },
-              lastPrices: cloud.lastPrices || {}
-            };
+            state = { categories: cloud.categories || [], assets: cloud.assets || [], rates: cloud.rates || { USD: null, CNY: null }, prevRates: cloud.prevRates || { USD: null, CNY: null }, lastPrices: cloud.lastPrices || {} };
+            normalizeCategories();
           } else if (state.categories?.length || state.assets?.length) {
+            await saveCloudData(true);
+          } else {
+            ensureInitialCategories();
             await saveCloudData(true);
           }
         } else if (state.categories?.length || state.assets?.length) {
@@ -473,75 +413,51 @@
           ensureInitialCategories();
           await saveCloudData(true);
         }
-
         render();
-        setStatus('Данные синхронизированы');
+        setStatus('Данные загружены');
       } catch (e) {
-        console.error('Firestore getDoc failed:', { code: e.code, message: e.message, error: e });
         const code = (e.code || '').toString().toLowerCase();
         const msg = (e.message || '').toString().toLowerCase();
-        const isNetwork =
-          code === 'unavailable' ||
-          code === 'deadline-exceeded' ||
-          code === 'internal' ||
-          msg.includes('offline') ||
-          msg.includes('unavailable') ||
-          msg.includes('network') ||
-          msg.includes('failed to get document') ||
-          msg.includes('transport');
-
-        if (isNetwork) {
-          setStatus('Облако недоступно (сеть). Работаем офлайн, данные сохранены локально.', 'warn');
-        } else if (code === 'permission-denied') {
-          setStatus('Нет доступа к облаку (проверьте правила Firestore).\nДанные сохранены локально.', 'error');
-        } else {
-          setStatus(`Ошибка синхронизации: ${e.code || e.message || 'неизвестная'}.\nДанные сохранены локально.`, 'error');
-        }
-
+        const isNetwork = code === 'unavailable' || code === 'deadline-exceeded' || msg.includes('offline') || msg.includes('network') || msg.includes('failed to get document');
+        if (isNetwork) setStatus('Облако недоступно. Работаем офлайн.', 'warn');
+        else if (code === 'permission-denied') setStatus('Нет доступа к облаку (проверьте правила Firestore).', 'error');
+        else setStatus('Ошибка синхронизации: ' + (e.code || e.message), 'error');
         ensureInitialCategories();
         render();
       }
-
-      // Всегда запускаем обновление цен и не ждём Firestore
       refreshPrices();
+    }
+
+    function normalizeCategories() {
+      // Проставляем type старым категориям, у которых его нет
+      state.categories.forEach(cat => {
+        if (!cat.type) cat.type = guessType(cat.name);
+      });
     }
 
     function ensureInitialCategories() {
       if (!state.categories?.length && !state.assets?.length) {
-        state.categories = [
-          { id: 'cat_stocks', name: 'Акции' },
-          { id: 'cat_bonds', name: 'Облигации' },
-          { id: 'cat_currency', name: 'Валюта' }
-        ];
+        state.categories = JSON.parse(JSON.stringify(DEFAULT_CATEGORIES));
         state.assets = [];
+      } else {
+        normalizeCategories();
       }
     }
 
     function saveCloudData(immediate = false) {
       try { localStorage.setItem(STORAGE_BACKUP_KEY, JSON.stringify(state)); } catch (e) {}
-
-      if (!currentUser || !db || !cloudAvailable) return;
+      if (!currentUser || !db) return;
 
       const doSave = async () => {
         try {
           const ref = doc(db, 'users', currentUser.uid);
           await setDoc(ref, state, { merge: true });
           console.log('Сохранено в Firebase');
-          // Если получилось — значит, соединение восстановилось
-          cloudAvailable = true;
         } catch (e) {
           const code = (e.code || '').toString().toLowerCase();
           const msg = (e.message || '').toString().toLowerCase();
-          const isNetwork =
-            code === 'unavailable' ||
-            code === 'deadline-exceeded' ||
-            msg.includes('offline') ||
-            msg.includes('network') ||
-            msg.includes('transport');
-
-          if (isNetwork) {
-            console.warn('Firestore недоступен для записи, данные в localStorage.', e.message);
-          } else {
+          const isNetwork = code === 'unavailable' || code === 'deadline-exceeded' || msg.includes('offline') || msg.includes('network');
+          if (!isNetwork) {
             console.error('saveCloudData:', e);
             setStatus(`Ошибка сохранения: ${e.code || e.message}`, 'error');
           }
@@ -549,12 +465,8 @@
       };
 
       if (saveTimeout) clearTimeout(saveTimeout);
-      if (immediate) {
-        saveTimeout = null;
-        doSave();
-      } else {
-        saveTimeout = setTimeout(() => { saveTimeout = null; doSave(); }, 400);
-      }
+      if (immediate) { saveTimeout = null; doSave(); }
+      else { saveTimeout = setTimeout(() => { saveTimeout = null; doSave(); }, 400); }
     }
 
     // ============ MOEX ============
@@ -612,12 +524,12 @@
       return { prices, errors };
     }
 
-    async function fetchBondData(ticker, bondType) {
+    async function fetchBondData(ticker, type) {
       const url = `https://iss.moex.com/iss/engines/stock/markets/bonds/securities/${encodeURIComponent(ticker)}.xml?iss.meta=off&iss.only=securities,marketdata`;
       const { securities, marketdata } = await fetchMoex(url, ['securities', 'marketdata']);
       if (securities.length === 0 && marketdata.length === 0) throw new Error('не найдена среди облигаций MOEX');
 
-      const preferred = (bondType === 'linker' || bondType === 'ofz') ? 'TQOB' : 'TQCB';
+      const preferred = (type === 'linker') ? 'TQOB' : 'TQCB';
       const boards = [...new Set([...marketdata, ...securities].map(r => r.BOARDID).filter(Boolean))];
       const board = boards.includes(preferred)
         ? preferred
@@ -635,16 +547,6 @@
         faceValue: posNum(sec.FACEVALUEONSETTLEDATE) ?? posNum(sec.FACEVALUE),
         accruedInt: anyNum(sec.ACCRUEDINT)
       };
-    }
-
-    async function fetchAllBondPrices(bonds) {
-      const results = {}, errors = [];
-      for (const b of bonds) {
-        try { results[b.assetId] = await fetchBondData(b.ticker, b.bondType); }
-        catch (e) { errors.push(`${b.ticker}: ${e.message}`); }
-        await sleep(150);
-      }
-      return { results, errors };
     }
 
     // ============ ЦБ РФ ============
@@ -680,14 +582,18 @@
           if (state.rates.date !== nr.date && state.rates.USD != null) {
             state.prevRates = { USD: state.rates.USD, CNY: state.rates.CNY ?? null };
           }
-          state.rates = {
-            USD: nr.USD ?? state.rates.USD ?? null,
-            CNY: nr.CNY ?? state.rates.CNY ?? null,
-            date: nr.date
-          };
+          state.rates = { USD: nr.USD ?? state.rates.USD ?? null, CNY: nr.CNY ?? state.rates.CNY ?? null, date: nr.date };
         } catch (e) { problems.push('Курсы ЦБ: ' + e.message); }
 
-        const stockAssets = state.assets.filter(a => a.type === 'stock' && a.ticker);
+        // --- "Рубли" (тикер '1' в Акциях и Кэше) ---
+        state.assets.forEach(a => {
+          if ((a.type === 'stock' || a.type === 'cash') && a.ticker === '1') {
+            state.lastPrices[a.id] = { price: 1, changePct: null, source: 'рубль', ts: Date.now() };
+          }
+        });
+
+        // --- Акции и Кэш (кроме тикера '1') ---
+        const stockAssets = state.assets.filter(a => (a.type === 'stock' || a.type === 'cash') && a.ticker && a.ticker !== '1');
         if (stockAssets.length > 0) {
           const tickers = [...new Set(stockAssets.map(a => a.ticker))];
           setStatus(`Загрузка акций (${tickers.length})...`);
@@ -703,36 +609,53 @@
           summary.push(`акции ${ok}/${stockAssets.length}`);
         }
 
-        const bondAssets = state.assets.filter(a => a.type === 'bond' && a.ticker);
+        // --- Облигации / Линкеры / Валютные облигации ---
+        const bondAssets = state.assets.filter(a => (a.type === 'bond' || a.type === 'linker' || a.type === 'currency_bond') && a.ticker);
         if (bondAssets.length > 0) {
           setStatus(`Загрузка облигаций (${bondAssets.length})...`);
-          const { results, errors } = await fetchAllBondPrices(
-            bondAssets.map(a => ({ assetId: a.id, ticker: a.ticker, bondType: a.bondType || 'ofz' }))
-          );
-          errors.forEach(e => problems.push('Облигация ' + e));
           let ok = 0;
           for (const asset of bondAssets) {
-            const d = results[asset.id];
-            if (!d) continue;
-            const fv = asset.faceValue ?? d.faceValue ?? 1000;
-            const accrued = d.accruedInt ?? 0;
-            const bondCur = (asset.bondType === 'currency_bond') ? (asset.bondCurrency || 'USD') : 'RUB';
-            let rate = 1;
-            if (bondCur !== 'RUB') {
-              rate = state.rates[bondCur];
-              if (rate == null) { problems.push(`${asset.ticker}: нет курса ${bondCur}`); continue; }
+            try {
+              const d = await fetchBondData(asset.ticker, asset.type);
+              let fv;
+              if (asset.type === 'bond') fv = 1000;
+              else if (asset.type === 'linker') fv = d.faceValue ?? 1000;
+              else fv = asset.faceValue ?? d.faceValue ?? 1000;
+
+              let rate = 1;
+              if (asset.type === 'currency_bond') {
+                const cur = asset.bondCurrency || 'USD';
+                rate = state.rates[cur];
+                if (rate == null) {
+                  problems.push(`${asset.ticker}: нет курса ${cur}`);
+                  continue;
+                }
+              }
+
+              // НКД с MOEX уже в рублях; умножаем на курс только цену
+              const accrued = d.accruedInt ?? 0;
+              const fullPriceRub = (d.price * fv / 100) * rate + accrued;
+
+              let changePct = null;
+              if (!d.priceIsPrev && d.prevPrice) changePct = (d.price - d.prevPrice) / d.prevPrice * 100;
+
+              state.lastPrices[asset.id] = {
+                price: d.price, prevPriceInPct: d.prevPrice ?? null,
+                faceValue: fv, accruedInt: accrued, fullPriceRub, changePct,
+                source: d.board + (d.priceIsPrev ? ' (закрытие)' : ''), ts: Date.now()
+              };
+              ok++;
+            } catch (e) {
+              problems.push(`${asset.ticker}: ${e.message}`);
             }
-            const fullPriceRub = (d.price * fv / 100 + accrued) * rate;
-            let changePct = null;
-            if (!d.priceIsPrev && d.prevPrice) changePct = (d.price - d.prevPrice) / d.prevPrice * 100;
-            state.lastPrices[asset.id] = {
-              price: d.price, prevPriceInPct: d.prevPrice ?? null, faceValue: fv, accruedInt: accrued,
-              fullPriceRub, changePct, source: d.board + (d.priceIsPrev ? ' (закрытие)' : ''), ts: Date.now()
-            };
-            ok++;
+            await sleep(150);
           }
           summary.push(`облигации ${ok}/${bondAssets.length}`);
         }
+
+        // Вклады: просто убеждаемся, что сумма есть
+        const deposits = state.assets.filter(a => a.type === 'deposit');
+        if (deposits.length > 0) summary.push(`вклады ${deposits.length}`);
 
         render();
         saveCloudData();
@@ -740,10 +663,10 @@
         let msg = (problems.length ? 'Обновлено с ошибками' : 'Обновлено') + ` в ${time}`;
         if (summary.length) msg += ' · ' + summary.join(' · ');
         if (problems.length) {
-          msg += '\n' + problems.join('\n') + '\n(для проблемных позиций показаны последние сохранённые цены)';
+          msg += '\n' + problems.join('\n');
           console.warn('refreshPrices:', problems);
         }
-        setStatus(msg);
+        setStatus(msg, problems.length ? 'warn' : '');
       } catch (e) {
         console.error('refreshPrices:', e);
         setStatus('Ошибка обновления: ' + e.message, 'error');
@@ -755,22 +678,35 @@
 
     // ============ РАСЧЁТЫ ============
     function getAssetPriceRub(asset) {
-      if (asset.type === 'currency') return state.rates[asset.currency] ?? null;
-      const p = state.lastPrices[asset.id];
-      if (!p) return null;
-      if (asset.type === 'bond') return p.fullPriceRub ?? null;
-
-      if (p.price == null) return null;
-      let priceRub = p.price;
-      if (asset.currency !== 'RUB') {
-        const rate = state.rates[asset.currency];
-        if (rate == null) return null;
-        priceRub = p.price * rate;
+      if (asset.type === 'deposit') return null; // используется amount
+      if (asset.type === 'stock' || asset.type === 'cash') {
+        if (asset.ticker === '1') return 1;
+        const p = state.lastPrices[asset.id];
+        return p?.price ?? null;
       }
-      return priceRub;
+      if (asset.type === 'bond' || asset.type === 'linker' || asset.type === 'currency_bond') {
+        return state.lastPrices[asset.id]?.fullPriceRub ?? null;
+      }
+      // Старый формат «currency» — валюта как актив
+      if (asset.type === 'currency') {
+        return state.rates[asset.currency] ?? null;
+      }
+      return null;
+    }
+
+    function getAssetValue(asset) {
+      if (asset.type === 'deposit') return asset.amount || 0;
+      const priceRub = getAssetPriceRub(asset);
+      if (priceRub == null) return 0;
+      return priceRub * asset.quantity;
     }
 
     function getAssetChangePct(asset) {
+      if (asset.type === 'deposit') return null;
+      if (asset.type === 'stock' || asset.type === 'cash') {
+        if (asset.ticker === '1') return 0;
+        return state.lastPrices[asset.id]?.changePct ?? null;
+      }
       if (asset.type === 'currency') {
         const prev = state.prevRates?.[asset.currency];
         const cur = state.rates?.[asset.currency];
@@ -783,12 +719,12 @@
     function calculateTotals() {
       let total = 0, dailyChange = 0;
       state.assets.forEach(asset => {
-        const priceRub = getAssetPriceRub(asset);
-        if (priceRub == null) return;
-        const value = priceRub * asset.quantity;
+        const value = getAssetValue(asset);
         total += value;
-        const chg = getAssetChangePct(asset);
-        if (chg != null) dailyChange += value * (chg / 100);
+        if (asset.type !== 'deposit') {
+          const chg = getAssetChangePct(asset);
+          if (chg != null) dailyChange += value * (chg / 100);
+        }
       });
       return { total, dailyChange };
     }
@@ -810,7 +746,7 @@
       state.categories.forEach(cat => {
         const catAssets = state.assets.filter(a => a.categoryId === cat.id);
         let catTotal = 0;
-        catAssets.forEach(a => { const p = getAssetPriceRub(a); if (p != null) catTotal += p * a.quantity; });
+        catAssets.forEach(a => { catTotal += getAssetValue(a); });
         const isOpen = (cat.id === activeCategoryId);
 
         const catEl = document.createElement('div');
@@ -829,27 +765,45 @@
 
         const listEl = document.createElement('div');
         listEl.className = 'asset-list' + (isOpen ? ' open' : '');
+
         catAssets.forEach(asset => {
-          const priceRub = getAssetPriceRub(asset);
-          const value = priceRub != null ? priceRub * asset.quantity : null;
+          const value = getAssetValue(asset);
           const share = (value != null && catTotal > 0) ? (value / catTotal * 100) : null;
-          const changePct = getAssetChangePct(asset);
-          const changeCls = changePct == null ? '' : (changePct >= 0 ? 'positive' : 'negative');
+
           const itemEl = document.createElement('div');
           itemEl.className = 'asset-item';
-          itemEl.innerHTML = `
-            <span class="name">${asset.name || asset.ticker || '—'}</span>
-            <span class="qty">${asset.quantity} шт.</span>
-            <span class="price"><span class="val">${priceRub != null ? fmtRub(priceRub) : '—'}</span></span>
-            <span class="chg ${changeCls}">${changePct != null ? fmtPct(changePct) : '—'}</span>
-            <span class="total">${value != null ? fmtRub(value) : '—'}</span>
-            <span class="share">${share != null ? fmtPctSimple(share) : '—'}</span>
-            <div class="actions">
-              <button class="btn-icon" onclick="openEditAsset('${asset.id}')">✏️</button>
-              <button class="btn-icon" onclick="deleteAsset('${asset.id}')">🗑️</button>
-            </div>`;
+
+          if (asset.type === 'deposit') {
+            itemEl.innerHTML = `
+              <span class="name">${asset.name || '—'}</span>
+              <span class="qty">—</span>
+              <span class="price">—</span>
+              <span class="chg">—</span>
+              <span class="total">${fmtRub(value)}</span>
+              <span class="share">${share != null ? fmtPctSimple(share) : '—'}</span>
+              <div class="actions">
+                <button class="btn-icon" onclick="openEditAsset('${asset.id}')">✏️</button>
+                <button class="btn-icon" onclick="deleteAsset('${asset.id}')">🗑️</button>
+              </div>`;
+          } else {
+            const priceRub = getAssetPriceRub(asset);
+            const changePct = getAssetChangePct(asset);
+            const changeCls = changePct == null ? '' : (changePct >= 0 ? 'positive' : 'negative');
+            itemEl.innerHTML = `
+              <span class="name">${asset.name || asset.ticker || '—'}</span>
+              <span class="qty">${asset.quantity} шт.</span>
+              <span class="price"><span class="val">${priceRub != null ? fmtRub(priceRub) : '—'}</span></span>
+              <span class="chg ${changeCls}">${changePct != null ? fmtPct(changePct) : '—'}</span>
+              <span class="total">${fmtRub(value)}</span>
+              <span class="share">${share != null ? fmtPctSimple(share) : '—'}</span>
+              <div class="actions">
+                <button class="btn-icon" onclick="openEditAsset('${asset.id}')">✏️</button>
+                <button class="btn-icon" onclick="deleteAsset('${asset.id}')">🗑️</button>
+              </div>`;
+          }
           listEl.appendChild(itemEl);
         });
+
         catEl.appendChild(header);
         catEl.appendChild(listEl);
         container.appendChild(catEl);
@@ -879,13 +833,12 @@
         const cat = state.categories.find(c => c.id === activeCategoryId);
         title = cat ? cat.name : 'Класс';
         items = state.assets.filter(a => a.categoryId === activeCategoryId)
-          .map(a => { const p = getAssetPriceRub(a); return { name: a.name || a.ticker, value: p != null ? p * a.quantity : 0 }; })
+          .map(a => ({ name: a.name || a.ticker || '—', value: getAssetValue(a) }))
           .filter(x => x.value > 0);
       } else {
         title = 'Все классы';
         items = state.categories.map(cat => {
-          const sum = state.assets.filter(a => a.categoryId === cat.id)
-            .reduce((s, a) => { const p = getAssetPriceRub(a); return s + (p != null ? p * a.quantity : 0); }, 0);
+          const sum = state.assets.filter(a => a.categoryId === cat.id).reduce((s, a) => s + getAssetValue(a), 0);
           return { name: cat.name, value: sum };
         }).filter(x => x.value > 0);
       }
@@ -952,56 +905,67 @@
       el.textContent = t;
       el.className = 'status' + (cls ? ' ' + cls : '');
     }
-    function guessType(name) {
-      const n = (name || '').toLowerCase();
-      if (n.includes('облиг') || n.includes('bond') || n.includes('линкер')) return 'bond';
-      if (n.includes('валют')) return 'currency';
-      return 'stock';
-    }
 
-    // ============ CRUD ============
+    // ============ CRUD КАТЕГОРИЙ ============
     window.openCategoryModal = () => {
       document.getElementById('categoryNameInput').value = '';
+      document.getElementById('categoryTypeSelect').value = 'stock';
       document.getElementById('categoryModal').classList.add('active');
     };
     window.closeCategoryModal = () => document.getElementById('categoryModal').classList.remove('active');
     window.saveCategory = () => {
       const name = document.getElementById('categoryNameInput').value.trim();
+      const type = document.getElementById('categoryTypeSelect').value;
       if (!name) return alert('Введите название');
-      state.categories.push({ id: uid(), name });
+      state.categories.push({ id: uid(), name, type });
       saveCloudData(true);
       closeCategoryModal();
       render();
     };
 
+    // ============ CRUD АКТИВОВ ============
     let editingAssetId = null, currentCategoryId = null;
 
-    window.updateBondFieldsVisibility = () => {
-      const bf = document.getElementById('bondFields');
-      if (bf.classList.contains('hidden')) return;
-      const bt = document.getElementById('assetBondTypeSelect').value;
-      document.getElementById('bondCurrencyField').classList.toggle('hidden', bt !== 'currency_bond');
-    };
+    function getCurrentType() {
+      const cat = state.categories.find(c => c.id === currentCategoryId);
+      return getCategoryType(cat);
+    }
+
+    function updateAssetFormFields() {
+      const type = getCurrentType();
+      const depositFields = document.getElementById('depositFields');
+      const tickerFields = document.getElementById('tickerFields');
+      const currencyBondFields = document.getElementById('currencyBondFields');
+      const tickerLabel = document.getElementById('tickerLabel');
+
+      depositFields.classList.toggle('hidden', type !== 'deposit');
+      tickerFields.classList.toggle('hidden', type === 'deposit');
+      currencyBondFields.classList.toggle('hidden', type !== 'currency_bond');
+
+      if (type === 'bond' || type === 'linker' || type === 'currency_bond') {
+        tickerLabel.textContent = 'ISIN';
+      } else if (type === 'stock' || type === 'cash') {
+        tickerLabel.textContent = 'Тикер (если "1" — просто рубли)';
+      }
+    }
 
     window.openAddAsset = (categoryId) => {
       editingAssetId = null;
       currentCategoryId = categoryId;
       const cat = state.categories.find(c => c.id === categoryId);
-      const type = guessType(cat?.name);
+      const type = getCategoryType(cat);
+
       document.getElementById('assetModalTitle').textContent = 'Новый актив';
-      document.getElementById('assetCategoryHint').textContent = 'Класс: ' + (cat?.name || '');
+      document.getElementById('assetCategoryHint').textContent = 'Класс: ' + (cat?.name || '') + ' · ' + typeName(type);
+
       document.getElementById('assetNameInput').value = '';
+      document.getElementById('assetAmountInput').value = '';
       document.getElementById('assetTickerInput').value = '';
       document.getElementById('assetQtyInput').value = '';
-      document.getElementById('assetCurrencySelect').value = 'RUB';
-      const bf = document.getElementById('bondFields');
-      if (type === 'bond') {
-        bf.classList.remove('hidden');
-        document.getElementById('assetBondTypeSelect').value = 'ofz';
-        document.getElementById('assetFaceValueInput').value = '';
-        document.getElementById('assetBondCurrencySelect').value = 'USD';
-        updateBondFieldsVisibility();
-      } else bf.classList.add('hidden');
+      document.getElementById('assetBondCurrencySelect').value = 'USD';
+      document.getElementById('assetFaceValueInput').value = '1000';
+
+      updateAssetFormFields();
       document.getElementById('assetModal').classList.add('active');
     };
 
@@ -1011,47 +975,55 @@
       editingAssetId = assetId;
       currentCategoryId = asset.categoryId;
       const cat = state.categories.find(c => c.id === asset.categoryId);
+
       document.getElementById('assetModalTitle').textContent = 'Редактировать';
-      document.getElementById('assetCategoryHint').textContent = 'Класс: ' + (cat?.name || '');
+      document.getElementById('assetCategoryHint').textContent = 'Класс: ' + (cat?.name || '') + ' · ' + typeName(getCategoryType(cat));
+
       document.getElementById('assetNameInput').value = asset.name || '';
+      document.getElementById('assetAmountInput').value = asset.amount ?? '';
       document.getElementById('assetTickerInput').value = asset.ticker || '';
-      document.getElementById('assetQtyInput').value = asset.quantity;
-      document.getElementById('assetCurrencySelect').value = asset.currency || 'RUB';
-      const bf = document.getElementById('bondFields');
-      if (asset.type === 'bond') {
-        bf.classList.remove('hidden');
-        document.getElementById('assetBondTypeSelect').value = asset.bondType || 'ofz';
-        document.getElementById('assetFaceValueInput').value = asset.faceValue ?? '';
-        document.getElementById('assetBondCurrencySelect').value = asset.bondCurrency || 'USD';
-        updateBondFieldsVisibility();
-      } else bf.classList.add('hidden');
+      document.getElementById('assetQtyInput').value = asset.quantity ?? '';
+      document.getElementById('assetBondCurrencySelect').value = asset.bondCurrency || 'USD';
+      document.getElementById('assetFaceValueInput').value = asset.faceValue ?? 1000;
+
+      updateAssetFormFields();
       document.getElementById('assetModal').classList.add('active');
     };
 
     window.closeAssetModal = () => document.getElementById('assetModal').classList.remove('active');
 
     window.saveAsset = () => {
+      const type = getCurrentType();
       const name = document.getElementById('assetNameInput').value.trim();
-      const ticker = document.getElementById('assetTickerInput').value.trim().toUpperCase();
-      const qty = parseFloat(document.getElementById('assetQtyInput').value);
-      const currency = document.getElementById('assetCurrencySelect').value;
       if (!name) return alert('Введите название');
       if (!currentCategoryId) return alert('Не выбран класс');
-      if (isNaN(qty) || qty <= 0) return alert('Некорректное количество');
-      const cat = state.categories.find(c => c.id === currentCategoryId);
-      const type = guessType(cat?.name);
-      if (type !== 'currency' && !ticker) return alert('Введите тикер');
-      const newAsset = { id: editingAssetId || uid(), categoryId: currentCategoryId, name, ticker, quantity: qty, currency, type };
-      if (type === 'bond') {
-        newAsset.bondType = document.getElementById('assetBondTypeSelect').value;
-        const fv = document.getElementById('assetFaceValueInput').value.trim();
-        newAsset.faceValue = fv ? parseFloat(fv) : null;
-        newAsset.bondCurrency = document.getElementById('assetBondCurrencySelect').value;
+
+      const newAsset = { id: editingAssetId || uid(), categoryId: currentCategoryId, type, name };
+
+      if (type === 'deposit') {
+        const amount = parseFloat(document.getElementById('assetAmountInput').value);
+        if (isNaN(amount) || amount < 0) return alert('Введите сумму вклада');
+        newAsset.amount = amount;
+      } else {
+        const ticker = document.getElementById('assetTickerInput').value.trim().toUpperCase();
+        const qty = parseFloat(document.getElementById('assetQtyInput').value);
+        if (!ticker) return alert('Введите тикер/ISIN');
+        if (isNaN(qty) || qty <= 0) return alert('Введите количество');
+        newAsset.ticker = ticker;
+        newAsset.quantity = qty;
+
+        if (type === 'currency_bond') {
+          newAsset.bondCurrency = document.getElementById('assetBondCurrencySelect').value;
+          const fv = parseFloat(document.getElementById('assetFaceValueInput').value);
+          newAsset.faceValue = isNaN(fv) || fv <= 0 ? 1000 : fv;
+        }
       }
+
       if (editingAssetId) {
         const idx = state.assets.findIndex(a => a.id === editingAssetId);
         if (idx !== -1) state.assets[idx] = newAsset;
       } else state.assets.push(newAsset);
+
       saveCloudData(true);
       closeAssetModal();
       render();
@@ -1065,6 +1037,11 @@
       saveCloudData(true);
       render();
     };
+
+    function typeName(type) {
+      const names = { stock: 'Акции', bond: 'Облигации', currency_bond: 'Валютные облигации', linker: 'Линкеры', deposit: 'Вклады', cash: 'Кэш', currency: 'Валюта' };
+      return names[type] || type;
+    }
 
     // ============ ЭКСПОРТ ============
     window.exportData = () => {
@@ -1080,7 +1057,7 @@
       setStatus('Резервная копия скачана');
     };
 
-    // ============ СОХРАНЕНИЕ ПРИ ЗАКРЫТИИ ВКЛАДКИ ============
+    // ============ СОХРАНЕНИЕ ПРИ ЗАКРЫТИИ ============
     function flushLocalBackup() {
       try { localStorage.setItem(STORAGE_BACKUP_KEY, JSON.stringify(state)); } catch (e) {}
     }
@@ -1093,7 +1070,6 @@
     // ============ ИНИЦИАЛИЗАЦИЯ ============
     document.getElementById('refreshBtn').addEventListener('click', refreshPrices);
     document.getElementById('addCategoryBtn').addEventListener('click', openCategoryModal);
-    document.getElementById('assetBondTypeSelect').addEventListener('change', updateBondFieldsVisibility);
   </script>
 </body>
 </html>
