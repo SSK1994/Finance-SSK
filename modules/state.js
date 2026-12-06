@@ -48,14 +48,12 @@ export function ensureInitialCategories() {
   if (!state.categories) state.categories = [];
   if (!state.assets) state.assets = [];
 
-  // Проверяем, что каждый дефолтный тип присутствует в категориях
   DEFAULT_CATEGORIES.forEach(defCat => {
     const exists = state.categories.find(c => getCategoryType(c) === defCat.type);
     if (!exists) {
       state.categories.push(JSON.parse(JSON.stringify(defCat)));
     }
   });
-  
   normalizeCategories();
 }
 
