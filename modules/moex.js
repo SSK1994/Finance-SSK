@@ -123,11 +123,12 @@ let refreshing = false;
 export async function refreshPrices() {
   if (!session.currentUser || refreshing) return;
   refreshing = true;
-  resetRouteCache();
+  
   const btn = document.getElementById('refreshBtn');
   if (btn) btn.disabled = true;
   const problems = [];
   const summary = [];
+  
   try {
     state.assets.forEach(a => {
       if ((a.type === 'stock' || a.type === 'cash' || a.type === 'deposit') && a.ticker === '1') {
