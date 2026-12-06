@@ -1,6 +1,6 @@
 import { state, session } from './state.js';
 import { render, setStatus } from './render.js';
-import { fetchViaRoutes, CBR_ROUTES } from './data.js'; // <-- Добавили CBR_ROUTES
+import { fetchViaRoutes } from './data.js';
 import { saveCloudData } from './firebase.js';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -104,18 +104,21 @@ async function fetchBondData(ticker, type) {
   };
 }
 
+// НОВАЯ ФУНКЦИЯ: Запрашиваем курсы с быстрого JSON-зеркала (без CORS и без прокси)
 async function fetchCbrRates() {
-  // Передаем CBR_ROUTES для использования прокси
-  const text = await fetchViaRoutes('cbr', CBR_ROUTES, 'https://www.cbr.ru/scripts/XML_daily.asp', t => t.includes('<ValCurs'));
-  const xml = new DOMParser().parseFromString(text, 'text/xml');
-  if (xml.querySelector('parsererror')) throw new Error('ошибка разбора XML');
-  const rates = { USD: null, CNY: null, date: xml.documentElement.getAttribute('Date') };
-  xml.querySelectorAll('Valute').forEach(v => {
-    const code = v.querySelector('CharCode')?.textContent;
-    const value = parseFloat((v.querySelector('Value')?.textContent || '').replace(',', '.'));
-    const nominal = parseFloat(v.querySelector('Nominal')?.textContent) || 1;
-    if ((code === 'USD' || code === 'CNY') && isFinite(value)) rates[code] = value / nominal;
-  });
+  const resp = await fetch('https://www.cbr-xml-daily.ru/daily_json.js', { cache: 'no-store' });
+  if (!resp.ok) throw new Error('HTTP ' + resp.status);
+  
+  const data = await resp.json();
+  const rates = { USD: null, CNY: null, date: data.Date };
+  
+  if (data.Valute && data.Valute.USD) {
+    rates.USD = data.Valute.USD.Value / (data.Valute.USD.Nominal || 1);
+  }
+  if (data.Valute && data.Valute.CNY) {
+    rates.CNY = data.Valute.CNY.Value / (data.Valute.CNY.Nominal || 1);
+  }
+  
   if (rates.USD == null && rates.CNY == null) throw new Error('в ответе нет USD/CNY');
   return rates;
 }
