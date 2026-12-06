@@ -110,7 +110,7 @@ export async function loadCloudData() {
         state.lastPrices = cloud.lastPrices || {};
         
         ensureInitialCategories(); 
-        await saveCloudData(true); // Сохраняем, если добавились недостающие
+        await saveCloudData(true); 
       } else if (state.categories?.length || state.assets?.length) {
         await saveCloudData(true);
       } else {
