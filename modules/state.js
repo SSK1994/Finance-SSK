@@ -12,7 +12,8 @@ export const state = {
   assets: [],
   rates: { USD: null, CNY: null },
   prevRates: { USD: null, CNY: null },
-  lastPrices: {}
+  lastPrices: {},
+  isLoaded: false // <--- ЗАЩИТА
 };
 
 export const session = { activeCategoryId: null, currentUser: null };
