@@ -6,7 +6,6 @@ import {
   openAddAsset, openEditAsset, closeAssetModal, saveAsset, deleteAsset,
   exportData
 } from './modules/ui.js';
-import { saveLocalBackup } from './modules/state.js';
 
 Object.assign(window, {
   handleGoogleLogin, handleLogout, refreshPrices, render,
@@ -15,6 +14,10 @@ Object.assign(window, {
   openAddAsset, openEditAsset, closeAssetModal, saveAsset, deleteAsset,
   exportData
 });
+
+document.getElementById('refreshBtn').addEventListener('click', refreshPrices);
+
+initAuthListener();
 
 // Кнопка обновления цен
 document.getElementById('refreshBtn').addEventListener('click', refreshPrices);
