@@ -1,33 +1,12 @@
 import { WORKER_URL } from './config.js';
 
-// Для MOEX используем публичные прокси с автоматическим переключением
-const viaAllOrigins = u => 'https://api.allorigins.win/raw?url=' + encodeURIComponent(u);
-const viaCodetabs = u => 'https://api.codetabs.com/v1/proxy?quest=' + encodeURIComponent(u);
-const viaCorsX2u = u => 'https://cors.x2u.in/' + u;
-const viaThingProxy = u => 'https://thingproxy.freeboard.io/fetch/' + u;
-const viaCorsProxyDev = u => 'https://corsproxy.dev/?' + u; // бесплатный тариф: 100 запросов/день
-const viaCorsSh = u => 'https://cors.sh/' + u; // бесплатный тариф: 10 000 запросов/мес
-const viaCorsfix = u => 'https://corsfix.com/?' + u; // бесплатно для open-source
-
-// Для ЦБ оставляем ваш Worker как основной, плюс запасные
 const viaWorker = u => WORKER_URL + encodeURIComponent(u);
 
-export const MOEX_ROUTES = [
-  { name: 'напрямую', build: u => u },
-  { name: 'allorigins', build: viaAllOrigins },
-  { name: 'codetabs', build: viaCodetabs },
-  { name: 'cors.x2u.in', build: viaCorsX2u },
-  { name: 'thingproxy', build: viaThingProxy },
-  { name: 'corsproxy.dev', build: viaCorsProxyDev },
-  { name: 'cors.sh', build: viaCorsSh },
-  { name: 'corsfix', build: viaCorsfix },
-];
-
+// Для ЦБ используем Worker и запасные прокси
 export const CBR_ROUTES = [
   { name: 'Worker', build: viaWorker },
-  { name: 'allorigins', build: viaAllOrigins },
-  { name: 'codetabs', build: viaCodetabs },
-  { name: 'cors.x2u.in', build: viaCorsX2u },
+  { name: 'allorigins', build: u => 'https://api.allorigins.win/raw?url=' + encodeURIComponent(u) },
+  { name: 'codetabs', build: u => 'https://api.codetabs.com/v1/proxy?quest=' + encodeURIComponent(u) },
 ];
 
 let lastGoodRoute = {};
@@ -38,7 +17,7 @@ export function resetRouteCache() {
   routeDown = {};
 }
 
-async function fetchWithTimeout(url, ms = 8000) {
+async function fetchWithTimeout(url, ms = 10000) {
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), ms);
   try { 
@@ -70,4 +49,36 @@ export async function fetchViaRoutes(setName, routes, url, looksValid) {
   }
   if (!gotResponse) routeDown[setName] = true;
   throw new Error(errors.join('; '));
+}
+
+// Магия JSONP для Мосбиржи
+export function fetchJSONP(url) {
+  return new Promise((resolve, reject) => {
+    const callbackName = 'jsonp_cb_' + Math.round(100000 * Math.random());
+    window[callbackName] = function(data) {
+      delete window[callbackName];
+      document.body.removeChild(script);
+      resolve(data);
+    };
+
+    const script = document.createElement('script');
+    // Заменяем .xml на .json и добавляем параметр iss.jsonp=callbackName
+    const jsonUrl = url.replace('.xml', '.json') + (url.includes('?') ? '&' : '?') + 'iss.jsonp=' + callbackName;
+    script.src = jsonUrl;
+    script.onerror = function() {
+      delete window[callbackName];
+      document.body.removeChild(script);
+      reject(new Error('JSONP запрос не удался'));
+    };
+    document.body.appendChild(script);
+    
+    // Таймаут на всякий случай
+    setTimeout(() => {
+      if (window[callbackName]) {
+        delete window[callbackName];
+        if (script.parentNode) document.body.removeChild(script);
+        reject(new Error('JSONP таймаут'));
+      }
+    }, 10000);
+  });
 }
