@@ -7,10 +7,16 @@
   "theme_color": "#1a1a2e",
   "icons": [
     {
-      "src": "favicon.svg",
+      "src": "icon-square.svg",
       "sizes": "any",
       "type": "image/svg+xml",
-      "purpose": "any maskable"
+      "purpose": "any"
+    },
+    {
+      "src": "icon-square.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "maskable"
     }
   ]
 }
