@@ -40,8 +40,8 @@ export async function handleGoogleLogin() {
     const messages = {
       'auth/popup-closed-by-user': 'Окно входа было закрыто.',
       'auth/popup-blocked': 'Браузер заблокировал всплывающее окно.',
-      'auth/cancelled-popup-request': 'Запрос отменён.',
       'auth/unauthorized-domain': 'Домен не разрешён в Firebase.',
+      'auth/network-request-failed': 'Нет доступа к серверам Google (Firebase). Попробуйте VPN или другой браузер.',
       'auth/operation-not-allowed': 'Провайдер Google не включён в Firebase Console.'
     };
     errorEl.textContent = messages[e.code] || e.message;
@@ -64,9 +64,7 @@ export async function saveCloudData(immediate = false) {
       console.log('Сохранено в Firebase');
     } catch (e) {
       const code = (e.code || '').toString().toLowerCase();
-      const msg = (e.message || '').toString().toLowerCase();
-      const isNetwork = code === 'unavailable' || code === 'deadline-exceeded' || msg.includes('offline') || msg.includes('network');
-      if (!isNetwork) {
+      if (code !== 'unavailable') {
         console.error('saveCloudData:', e);
         setStatus(`Ошибка сохранения: ${e.code || e.message}`, 'error');
       }
@@ -84,15 +82,13 @@ export async function loadCloudData() {
   if (!db) {
     ensureInitialCategories();
     render();
-    setStatus('Нет соединения с Firebase.', 'error');
-    refreshPrices();
+    setStatus('Ошибка: Нет соединения с Firebase.', 'error');
     return;
   }
 
   setStatus('Загрузка данных из облака...');
   try {
     const ref = doc(db, 'users', session.currentUser.uid);
-    // Принудительно запрашиваем свежие данные с сервера
     const snap = await getDocFromServer(ref);
     
     if (snap.exists()) {
@@ -121,16 +117,17 @@ export async function loadCloudData() {
     const isNetwork = code === 'unavailable' || code === 'deadline-exceeded' || msg.includes('offline') || msg.includes('network') || msg.includes('failed to get document');
     
     if (isNetwork) {
-      setStatus('Нет связи с облаком. Проверьте интернет.', 'error');
-    } else if (code === 'permission-denied') {
-      setStatus('Нет доступа к облаку. Проверьте правила Firestore.', 'error');
+      // Если Хром заблокирован, мы НЕ создаем пустые категории, а показываем ошибку
+      setStatus('❌ ОШИБКА: Нет доступа к Firebase. Данные не потеряны, но браузер не может их скачать (возможно, блокировка Google). Попробуйте включить VPN.', 'error');
     } else {
       setStatus('Ошибка синхронизации: ' + (e.code || e.message), 'error');
     }
     
-    // Если нет связи, показываем пустой портфель или дефолтные категории
-    ensureInitialCategories();
-    render();
+    // Показываем пустой экран, но с огромной красной ошибкой внизу
+    if (!state.categories || state.categories.length === 0) {
+      ensureInitialCategories();
+      render();
+    }
   }
   refreshPrices();
 }
