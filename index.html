@@ -1,0 +1,933 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Мои активы</title>
+  <meta name="theme-color" content="#1a1a2e">
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: #0f0f1a; color: #e0e0e0;
+      padding: 16px; padding-bottom: 100px;
+      max-width: 800px; margin: 0 auto;
+    }
+    h1 { font-size: 24px; margin-bottom: 16px; color: #fff; }
+    .topbar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; gap: 12px; }
+    .topbar h1 { margin-bottom: 0; }
+    .topbar-right { display: flex; align-items: center; gap: 8px; }
+    .topbar-user { font-size: 12px; color: #888; max-width: 140px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .topbar .btn-icon { padding: 6px 8px; font-size: 14px; }
+    .summary {
+      background: linear-gradient(135deg, #1e1e3a, #2a2a4a);
+      border-radius: 16px; padding: 20px; margin-bottom: 20px;
+      border: 1px solid #3a3a5a;
+    }
+    .summary-label { font-size: 12px; color: #888; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 4px; }
+    .summary .total { font-size: 32px; font-weight: 700; color: #fff; }
+    .summary .change { font-size: 20px; font-weight: 600; margin-top: 4px; }
+    .change.positive { color: #4caf50; }
+    .change.negative { color: #f44336; }
+    .rates { display: flex; gap: 16px; margin-top: 14px; font-size: 14px; color: #aaa; padding-top: 12px; border-top: 1px solid #2a2a4a; }
+    .category {
+      background: #1a1a2e; border-radius: 12px; margin-bottom: 12px;
+      border: 1px solid #2a2a4a; overflow: hidden;
+    }
+    .category-header {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 14px 16px; cursor: pointer; user-select: none;
+      background: #16213e; transition: background 0.2s;
+    }
+    .category-header:hover { background: #1e2a4a; }
+    .category-header .name { font-weight: 600; font-size: 16px; }
+    .header-right { display: flex; align-items: center; gap: 10px; }
+    .category-header .arrow { transition: transform 0.2s; color: #888; }
+    .category-header.open .arrow { transform: rotate(180deg); }
+    .btn-plus {
+      width: 28px; height: 28px; border-radius: 50%;
+      background: #2a3a6a; color: #7eb8ff; border: 1px solid #3a4a8a;
+      font-size: 18px; line-height: 1; cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+      padding: 0; transition: background 0.2s;
+    }
+    .btn-plus:hover { background: #3a4a8a; color: #fff; }
+    .asset-list { display: none; padding: 8px 0; }
+    .asset-list.open { display: block; }
+    .asset-item {
+      display: flex; align-items: center; padding: 10px 16px;
+      border-bottom: 1px solid #222; gap: 10px;
+    }
+    .asset-item:last-child { border-bottom: none; }
+    .asset-item .name { font-weight: 600; color: #e0e0e0; flex: 2; min-width: 90px; }
+    .asset-item .qty { color: #888; font-size: 13px; min-width: 60px; text-align: right; }
+    .asset-item .price { text-align: right; min-width: 80px; }
+    .asset-item .price .val { font-weight: 600; }
+    .asset-item .chg { text-align: right; min-width: 70px; font-size: 13px; font-weight: 600; }
+    .asset-item .chg.positive { color: #4caf50; }
+    .asset-item .chg.negative { color: #f44336; }
+    .asset-item .total { font-weight: 600; color: #fff; min-width: 90px; text-align: right; }
+    .asset-item .share { color: #7eb8ff; font-size: 13px; min-width: 45px; text-align: right; }
+    .asset-item .actions { display: flex; gap: 4px; }
+    .btn-icon {
+      background: none; border: 1px solid #333; color: #aaa;
+      border-radius: 6px; padding: 4px 6px; cursor: pointer; font-size: 11px;
+    }
+    .btn-icon:hover { border-color: #7eb8ff; color: #7eb8ff; }
+    .btn {
+      background: #16213e; color: #7eb8ff; border: 1px solid #2a3a6a;
+      border-radius: 10px; padding: 12px 20px; cursor: pointer;
+      font-size: 15px; font-weight: 600; width: 100%; margin-top: 8px;
+      transition: background 0.2s;
+    }
+    .btn:hover { background: #1e2a5a; }
+    .btn-refresh {
+      position: fixed; bottom: 16px; left: 16px; right: 16px;
+      max-width: 768px; margin: 0 auto; z-index: 50;
+      background: #2a3a6a; border-color: #3a4a8a; color: #fff;
+    }
+    .btn-refresh:hover { background: #3a4a8a; }
+    .btn-google {
+      background: #fff; color: #333; border: 1px solid #dadce0;
+      display: flex; align-items: center; justify-content: center; gap: 10px;
+      font-weight: 600; font-size: 15px; padding: 12px 20px;
+    }
+    .btn-google:hover { background: #f5f5f5; }
+    .btn-google svg { width: 20px; height: 20px; flex-shrink: 0; }
+    .modal-overlay {
+      display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.7);
+      z-index: 100; align-items: center; justify-content: center; padding: 20px;
+    }
+    .modal-overlay.active { display: flex; }
+    .modal {
+      background: #1a1a2e; border-radius: 16px; padding: 24px;
+      width: 100%; max-width: 400px; border: 1px solid #2a2a4a;
+      max-height: 90vh; overflow-y: auto;
+    }
+    .modal h3 { margin-bottom: 16px; color: #fff; }
+    .modal label { display: block; font-size: 13px; color: #888; margin-bottom: 4px; margin-top: 12px; }
+    .modal input, .modal select {
+      width: 100%; padding: 10px 12px; border-radius: 8px;
+      border: 1px solid #333; background: #0f0f1a; color: #e0e0e0;
+      font-size: 15px; outline: none;
+    }
+    .modal input:focus, .modal select:focus { border-color: #7eb8ff; }
+    .modal .modal-actions { display: flex; gap: 8px; margin-top: 20px; }
+    .modal .modal-actions .btn { margin-top: 0; }
+    .btn-secondary { background: #2a2a4a; color: #ccc; border-color: #3a3a5a; }
+    .status { font-size: 12px; color: #666; text-align: center; margin-top: 8px; word-break: break-word; }
+    .hidden { display: none; }
+
+    #authScreen {
+      max-width: 360px; margin: 80px auto;
+      background: #1a1a2e; border-radius: 16px; padding: 32px;
+      border: 1px solid #2a2a4a; text-align: center;
+    }
+    #authScreen h2 { color: #fff; margin-bottom: 8px; font-size: 22px; }
+    #authScreen .auth-subtitle { color: #888; font-size: 13px; margin-bottom: 24px; }
+    #authError { color: #f44336; font-size: 13px; text-align: center; margin-top: 16px; min-height: 18px; }
+
+    .pie-chart-box {
+      background: #1a1a2e; border-radius: 12px; padding: 16px;
+      margin-bottom: 12px; border: 1px solid #2a2a4a;
+    }
+    .pie-chart-title { font-size: 13px; color: #888; margin-bottom: 10px; }
+    .pie-chart-title b { color: #fff; }
+    .pie-chart-body {
+      display: flex; flex-wrap: wrap; gap: 20px; align-items: center; justify-content: center;
+    }
+    .pie-chart-svg-wrap { flex-shrink: 0; }
+    .pie-chart-legend { flex: 1; min-width: 220px; }
+    .legend-row {
+      display: flex; align-items: center; gap: 8px;
+      padding: 6px 0; border-bottom: 1px solid #222; font-size: 13px;
+    }
+    .legend-row:last-child { border-bottom: none; }
+    .legend-color { width: 12px; height: 12px; border-radius: 3px; flex-shrink: 0; }
+    .legend-name { flex: 1; }
+    .legend-value { color: #aaa; font-size: 12px; white-space: nowrap; }
+    .legend-pct { color: #7eb8ff; font-size: 12px; min-width: 48px; text-align: right; white-space: nowrap; }
+    .empty-chart { color: #666; text-align: center; padding: 20px; font-size: 14px; }
+
+    @media (max-width: 650px) {
+      .asset-item { flex-wrap: wrap; }
+      .asset-item .qty, .asset-item .price, .asset-item .chg, .asset-item .total, .asset-item .share {
+        text-align: left; min-width: auto;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Экран входа -->
+  <div id="authScreen">
+    <h2>📊 Мои активы</h2>
+    <div class="auth-subtitle">Войдите, чтобы синхронизировать данные между устройствами</div>
+    <button class="btn btn-google" onclick="handleGoogleLogin()">
+      <svg viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg">
+        <path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3c-1.6 4.7-6.1 8-11.3 8-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/>
+        <path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.6 15.1 18.9 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/>
+        <path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2c-2 1.5-4.5 2.4-7.2 2.4-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"/>
+        <path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.3-2.2 4.2-4.1 5.5l6.2 5.2C41 35.3 44 30.1 44 24c0-1.3-.1-2.4-.4-3.5z"/>
+      </svg>
+      Войти через Google
+    </button>
+    <div id="authError"></div>
+  </div>
+
+  <!-- Основное приложение -->
+  <div id="appScreen" class="hidden">
+    <div class="topbar">
+      <h1>📊 Мои активы</h1>
+      <div class="topbar-right">
+        <span id="userEmail" class="topbar-user"></span>
+        <button class="btn-icon" onclick="exportData()" title="Скачать резервную копию (JSON)">💾</button>
+        <button class="btn-icon" onclick="handleLogout()" title="Выйти" style="color:#f44336;border-color:#f44336;">🚪</button>
+      </div>
+    </div>
+
+    <div class="summary">
+      <div class="summary-label">Общая стоимость</div>
+      <div class="total" id="totalValue">— ₽</div>
+      <div class="summary-label" style="margin-top:14px;">Изменение за день</div>
+      <div class="change" id="dailyChange">—</div>
+      <div class="rates" id="ratesInfo"></div>
+    </div>
+
+    <div id="categoriesContainer"></div>
+
+    <div class="pie-chart-box" id="pieChartContainer"></div>
+
+    <div class="status" id="statusText">Данные загружаются...</div>
+
+    <button class="btn" id="addCategoryBtn" style="margin-top: 16px;">➕ Добавить класс активов</button>
+
+    <button class="btn btn-refresh" id="refreshBtn">🔄 Обновить цены</button>
+  </div>
+
+  <!-- Модальное окно категории -->
+  <div class="modal-overlay" id="categoryModal">
+    <div class="modal">
+      <h3>Новый класс активов</h3>
+      <label>Название</label>
+      <input type="text" id="categoryNameInput" placeholder="Например: Акции, Валюта, Облигации">
+      <div class="modal-actions">
+        <button class="btn btn-secondary" onclick="closeCategoryModal()">Отмена</button>
+        <button class="btn" onclick="saveCategory()">Сохранить</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Модальное окно актива -->
+  <div class="modal-overlay" id="assetModal">
+    <div class="modal">
+      <h3 id="assetModalTitle">Новый актив</h3>
+      <div id="assetCategoryHint" style="font-size:13px;color:#7eb8ff;margin-bottom:8px;"></div>
+
+      <label>Название</label>
+      <input type="text" id="assetNameInput" placeholder="Например: Сбербанк, ОФЗ 26238">
+
+      <label>Тикер / ISIN (для загрузки цены с MOEX)</label>
+      <input type="text" id="assetTickerInput" placeholder="SBER, SU26238RMFS4...">
+
+      <label>Количество</label>
+      <input type="number" id="assetQtyInput" placeholder="10" step="any" min="0">
+
+      <label>Валюта актива</label>
+      <select id="assetCurrencySelect">
+        <option value="RUB">RUB (₽)</option>
+        <option value="USD">USD ($)</option>
+        <option value="CNY">CNY (¥)</option>
+      </select>
+
+      <div id="bondFields" class="hidden">
+        <label>Тип облигации</label>
+        <select id="assetBondTypeSelect">
+          <option value="linker">Линкер</option>
+          <option value="ofz">ОФЗ</option>
+          <option value="corporate">Корпоративная (рублёвая)</option>
+          <option value="currency_bond">Валютная</option>
+        </select>
+
+        <label>Номинал (оставьте пустым — подтянется с MOEX для линкеров)</label>
+        <input type="number" id="assetFaceValueInput" placeholder="1000" step="any" min="0">
+
+        <div id="bondCurrencyField" class="hidden">
+          <label>Валюта номинала</label>
+          <select id="assetBondCurrencySelect">
+            <option value="USD">USD ($)</option>
+            <option value="CNY">CNY (¥)</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="modal-actions">
+        <button class="btn btn-secondary" onclick="closeAssetModal()">Отмена</button>
+        <button class="btn" onclick="saveAsset()">Сохранить</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Firebase SDK v13.4.0 -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
+    import {
+      getAuth, GoogleAuthProvider, signInWithPopup,
+      onAuthStateChanged, signOut
+    } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
+    import {
+      getFirestore, doc, getDoc, setDoc
+    } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
+
+    // ============ ВАША КОНФИГУРАЦИЯ FIREBASE ============
+    const firebaseConfig = {
+      apiKey: "AIzaSyBK8IFAMAmkej3IqoWyb4na-qxNGkmuP8Y",
+      authDomain: "finance-ssk.firebaseapp.com",
+      projectId: "finance-ssk",
+      storageBucket: "finance-ssk.firebasestorage.app",
+      messagingSenderId: "87477341276",
+      appId: "1:87477341276:web:be6c7b96716e62dc056a99"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const db = getFirestore(app);
+    const googleProvider = new GoogleAuthProvider();
+
+    let state = {
+      categories: [],
+      assets: [],
+      rates: { USD: null, CNY: null },
+      prevRates: { USD: null, CNY: null },
+      lastPrices: {}
+    };
+
+    let activeCategoryId = null;
+    let currentUser = null;
+    let saveTimeout = null;
+
+    const CHART_COLORS = ['#5B8FF9', '#5AD8A6', '#F6BD16', '#E8684A', '#6DC8EC', '#9270CA', '#FF9D4D', '#269A99', '#FF99C3', '#74C0FC'];
+
+    // ============ ВАШ CLOUDFLARE WORKER ============
+    const PROXY_URL = 'https://finance-ssk.sergey-kochegarov94.workers.dev/?url=';
+    // ===========================================
+
+    // ============ АУТЕНТИФИКАЦИЯ ============
+    window.handleGoogleLogin = async () => {
+      const errorEl = document.getElementById('authError');
+      errorEl.textContent = '';
+      try {
+        await signInWithPopup(auth, googleProvider);
+      } catch (e) {
+        const messages = {
+          'auth/popup-closed-by-user': 'Окно входа было закрыто. Попробуйте ещё раз.',
+          'auth/popup-blocked': 'Браузер заблокировал всплывающее окно. Разрешите всплывающие окна.',
+          'auth/cancelled-popup-request': 'Запрос отменён.',
+          'auth/unauthorized-domain': 'Домен не разрешён в Firebase.',
+          'auth/operation-not-allowed': 'Провайдер Google не включён в Firebase Console.'
+        };
+        errorEl.textContent = messages[e.code] || e.message;
+        console.error('Google auth error:', e);
+      }
+    };
+
+    window.handleLogout = async () => {
+      if (saveTimeout) { clearTimeout(saveTimeout); saveTimeout = null; }
+      await signOut(auth);
+    };
+
+    onAuthStateChanged(auth, async (user) => {
+      currentUser = user;
+      if (user) {
+        document.getElementById('authScreen').classList.add('hidden');
+        document.getElementById('appScreen').classList.remove('hidden');
+        document.getElementById('userEmail').textContent = user.email || user.displayName || '';
+        await loadCloudData();
+      } else {
+        document.getElementById('authScreen').classList.remove('hidden');
+        document.getElementById('appScreen').classList.add('hidden');
+        document.getElementById('userEmail').textContent = '';
+        state = { categories: [], assets: [], rates: { USD: null, CNY: null }, prevRates: { USD: null, CNY: null }, lastPrices: {} };
+      }
+    });
+
+    // ============ ОБЛАЧНОЕ ХРАНЕНИЕ ============
+    async function loadCloudData() {
+      if (!currentUser) return;
+      setStatus('Загрузка данных из Firebase...');
+      try {
+        const ref = doc(db, 'users', currentUser.uid);
+        const snap = await getDoc(ref);
+        if (snap.exists()) {
+          const cloud = snap.data();
+          state = {
+            categories: cloud.categories || [],
+            assets: cloud.assets || [],
+            rates: cloud.rates || { USD: null, CNY: null },
+            prevRates: cloud.prevRates || { USD: null, CNY: null },
+            lastPrices: cloud.lastPrices || {}
+          };
+        } else {
+          state.categories = [
+            { id: 'cat_stocks', name: 'Акции' },
+            { id: 'cat_bonds', name: 'Облигации' },
+            { id: 'cat_currency', name: 'Валюта' }
+          ];
+          state.assets = [];
+          await saveCloudData();
+        }
+        render();
+        setStatus('Данные загружены');
+        refreshPrices();
+      } catch (e) {
+        console.error('loadCloudData:', e);
+        setStatus('Ошибка загрузки: ' + e.message);
+      }
+    }
+
+    function saveCloudData() {
+      if (!currentUser) return;
+      if (saveTimeout) clearTimeout(saveTimeout);
+      saveTimeout = setTimeout(async () => {
+        saveTimeout = null;
+        try {
+          const ref = doc(db, 'users', currentUser.uid);
+          await setDoc(ref, state, { merge: true });
+          console.log('Сохранено в Firebase');
+        } catch (e) {
+          console.error('saveCloudData:', e);
+          setStatus('Ошибка сохранения: ' + e.message);
+        }
+      }, 400);
+    }
+
+    // ============ HTTP С ПЕРЕБОРОМ (ЧЕРЕЗ ВАШ WORKER) ============
+    async function fetchTextWithProxy(url) {
+      const proxyUrl = PROXY_URL + encodeURIComponent(url);
+      try {
+        const resp = await fetch(proxyUrl);
+        if (!resp.ok) throw new Error('HTTP ' + resp.status);
+        const text = await resp.text();
+        if (!text || text.length < 20) throw new Error('Пустой ответ от прокси');
+        return text;
+      } catch (e) {
+        console.error('Proxy error:', e);
+        throw new Error('Не удалось загрузить данные (проверьте прокси): ' + e.message);
+      }
+    }
+
+    // ============ MOEX: АКЦИИ ============
+    async function fetchMoexBoardStocks(board, columns) {
+      const url = `https://iss.moex.com/iss/engines/stock/markets/shares/boards/${board}/securities.xml?iss.meta=off&iss.only=marketdata&marketdata.columns=${columns}`;
+      const text = await fetchTextWithProxy(url);
+      const xml = new DOMParser().parseFromString(text, 'text/xml');
+      if (xml.querySelector('parsererror')) throw new Error('Ошибка парсинга XML (акции)');
+      const rows = xml.querySelectorAll('data rows row, rows row');
+      const result = {};
+      rows.forEach(row => {
+        const obj = {};
+        for (let i = 0; i < row.attributes.length; i++) {
+          obj[row.attributes[i].name] = row.attributes[i].value;
+        }
+        if (obj.SECID) result[obj.SECID] = obj;
+      });
+      return result;
+    }
+
+    async function fetchAllStockPrices(tickers) {
+      const prices = {};
+      if (tickers.length === 0) return prices;
+
+      let tqbr = {};
+      try { tqbr = await fetchMoexBoardStocks('TQBR', 'SECID,LAST,LASTCHANGEPRCNT'); }
+      catch (e) { console.warn('TQBR:', e.message); }
+
+      const needTqtf = tickers.some(t => !tqbr[t]?.LAST);
+      let tqtf = {};
+      if (needTqtf) {
+        try { tqtf = await fetchMoexBoardStocks('TQTF', 'SECID,MARKETPRICE'); }
+        catch (e) { console.warn('TQTF:', e.message); }
+      }
+
+      for (const ticker of tickers) {
+        const r = tqbr[ticker];
+        if (r?.LAST) {
+          const p = parseFloat(r.LAST);
+          if (!isNaN(p)) {
+            prices[ticker] = { price: p, changePct: r.LASTCHANGEPRCNT ? parseFloat(r.LASTCHANGEPRCNT) : null, source: 'TQBR' };
+            continue;
+          }
+        }
+        const r2 = tqtf[ticker];
+        if (r2?.MARKETPRICE) {
+          const p = parseFloat(r2.MARKETPRICE);
+          if (!isNaN(p)) prices[ticker] = { price: p, changePct: null, source: 'TQTF' };
+        }
+      }
+      return prices;
+    }
+
+    // ============ MOEX: ОБЛИГАЦИИ ============
+    async function fetchBondData(ticker, bondType) {
+      const board = (bondType === 'linker' || bondType === 'ofz') ? 'TQOB' : 'TQCB';
+      
+      // Запрос 1: цена из marketdata_yields
+      const priceUrl = `https://iss.moex.com/iss/engines/stock/markets/bonds/boards/${board}/securities/${encodeURIComponent(ticker)}/marketdata_yields.xml?iss.meta=off&iss.only=marketdata_yields&marketdata_yields.columns=SECID,PRICE`;
+      let price = null;
+      try {
+        const priceText = await fetchTextWithProxy(priceUrl);
+        const priceXml = new DOMParser().parseFromString(priceText, 'text/xml');
+        const row = priceXml.querySelector('data rows row, rows row');
+        if (row) {
+          const p = row.getAttribute('PRICE');
+          if (p && p !== '') price = parseFloat(p.replace(',', '.'));
+        }
+      } catch (e) { console.warn(`Цена ${ticker}:`, e.message); }
+
+      // Запрос 2: номинал, НКД и PREVPRICE
+      const secUrl = `https://iss.moex.com/iss/engines/stock/markets/bonds/boards/${board}/securities/${encodeURIComponent(ticker)}/securities.xml?iss.meta=off&iss.only=securities&securities.columns=SECID,FACEVALUEONSETTLEDATE,ACCRUEDINT,PREVPRICE`;
+      let faceValue = null, accruedInt = null, prevPrice = null;
+      try {
+        const secText = await fetchTextWithProxy(secUrl);
+        const secXml = new DOMParser().parseFromString(secText, 'text/xml');
+        const row = secXml.querySelector('data rows row, rows row');
+        if (row) {
+          const fv = row.getAttribute('FACEVALUEONSETTLEDATE');
+          const ai = row.getAttribute('ACCRUEDINT');
+          const pp = row.getAttribute('PREVPRICE');
+          if (fv && fv !== '') faceValue = parseFloat(fv.replace(',', '.'));
+          if (ai && ai !== '') accruedInt = parseFloat(ai.replace(',', '.'));
+          if (pp && pp !== '') prevPrice = parseFloat(pp.replace(',', '.'));
+        }
+      } catch (e) { console.warn(`Номинал/НКД ${ticker}:`, e.message); }
+
+      return { price, faceValue, accruedInt, prevPrice, board };
+    }
+
+    async function fetchAllBondPrices(bonds) {
+      const results = {};
+      for (const b of bonds) {
+        if (!b.ticker) continue;
+        try {
+          results[b.assetId] = await fetchBondData(b.ticker, b.bondType);
+        } catch (e) { console.warn(`Ошибка загрузки облигации ${b.ticker}:`, e.message); }
+        await new Promise(r => setTimeout(r, 200)); // небольшая пауза
+      }
+      return results;
+    }
+
+    // ============ ЦБ РФ ============
+    async function fetchCbrRates() {
+      const text = await fetchTextWithProxy('https://www.cbr.ru/scripts/XML_daily.asp');
+      const xml = new DOMParser().parseFromString(text, 'text/xml');
+      const valutes = xml.querySelectorAll('Valute');
+      const rates = { USD: null, CNY: null };
+      valutes.forEach(v => {
+        const code = v.querySelector('CharCode')?.textContent;
+        const value = parseFloat(v.querySelector('Value')?.textContent.replace(',', '.'));
+        const nominal = parseFloat(v.querySelector('Nominal')?.textContent) || 1;
+        if (code === 'USD' || code === 'CNY') rates[code] = value / nominal;
+      });
+      return rates;
+    }
+
+    // ============ ОБНОВЛЕНИЕ ЦЕН ============
+    async function refreshPrices() {
+      if (!currentUser) return;
+      setStatus('Загрузка курсов ЦБ...');
+      try {
+        const newRates = await fetchCbrRates();
+        if (state.rates.USD !== null) state.prevRates.USD = state.rates.USD;
+        if (state.rates.CNY !== null) state.prevRates.CNY = state.rates.CNY;
+        state.rates = newRates;
+      } catch (e) { 
+        console.warn('Курсы ЦБ:', e.message); 
+        setStatus('Ошибка ЦБ: ' + e.message);
+      }
+
+      const stockTickers = [...new Set(state.assets.filter(a => a.type === 'stock' && a.ticker).map(a => a.ticker))];
+      if (stockTickers.length > 0) {
+        setStatus(`Загрузка акций (${stockTickers.length})...`);
+        try {
+          const prices = await fetchAllStockPrices(stockTickers);
+          for (const asset of state.assets) {
+            if (asset.type !== 'stock' || !asset.ticker) continue;
+            const p = prices[asset.ticker];
+            if (p && p.price != null) {
+              state.lastPrices[asset.id] = { price: p.price, changePct: p.changePct, source: p.source };
+            }
+          }
+        } catch (e) { setStatus('Ошибка акций: ' + e.message); }
+      }
+
+      const bondsToLoad = state.assets.filter(a => a.type === 'bond' && a.ticker)
+        .map(a => ({ assetId: a.id, ticker: a.ticker, bondType: a.bondType || 'ofz' }));
+      if (bondsToLoad.length > 0) {
+        setStatus(`Загрузка облигаций (${bondsToLoad.length})...`);
+        try {
+          const bondData = await fetchAllBondPrices(bondsToLoad);
+          for (const asset of state.assets) {
+            if (asset.type !== 'bond') continue;
+            const d = bondData[asset.id];
+            if (!d || d.price == null) continue;
+            
+            let fv = asset.faceValue;
+            if (fv == null && d.faceValue != null) fv = d.faceValue;
+            if (fv == null) fv = 1000;
+            
+            const accrued = d.accruedInt ?? 0;
+            const bondCur = (asset.bondType === 'currency_bond') ? (asset.bondCurrency || 'USD') : 'RUB';
+            
+            let rate = 1;
+            if (bondCur !== 'RUB') { 
+              rate = state.rates[bondCur]; 
+              if (rate == null) rate = 1; 
+            }
+            
+            const fullPriceRub = (d.price * fv / 100) * rate + accrued;
+            
+            let changePct = null;
+            if (d.prevPrice && d.prevPrice > 0) changePct = (d.price - d.prevPrice) / d.prevPrice * 100;
+            
+            state.lastPrices[asset.id] = {
+              price: d.price, prevPriceInPct: d.prevPrice, faceValue: fv, accruedInt: accrued,
+              fullPriceRub, changePct, source: d.board
+            };
+          }
+        } catch (e) { setStatus('Ошибка облигаций: ' + e.message); }
+      }
+
+      render();
+      saveCloudData();
+      setStatus('Обновлено: ' + new Date().toLocaleTimeString());
+    }
+
+    // ============ РАСЧЁТЫ ============
+    function getAssetPriceRub(asset) {
+      if (asset.type === 'currency') return state.rates[asset.currency] ?? null;
+      const p = state.lastPrices[asset.id];
+      if (!p) return null;
+      if (asset.type === 'bond') return p.fullPriceRub ?? null;
+      
+      if (p.price == null) return null;
+      let priceRub = p.price;
+      if (asset.currency !== 'RUB') {
+        const rate = state.rates[asset.currency];
+        if (rate == null) return null;
+        priceRub = p.price * rate;
+      }
+      return priceRub;
+    }
+
+    function getAssetChangePct(asset) {
+      if (asset.type === 'currency') {
+        const prev = state.prevRates?.[asset.currency];
+        const cur = state.rates?.[asset.currency];
+        if (prev && cur && prev > 0) return (cur - prev) / prev * 100;
+        return null;
+      }
+      return state.lastPrices[asset.id]?.changePct ?? null;
+    }
+
+    function calculateTotals() {
+      let total = 0, dailyChange = 0;
+      state.assets.forEach(asset => {
+        const priceRub = getAssetPriceRub(asset);
+        if (priceRub == null) return;
+        const value = priceRub * asset.quantity;
+        total += value;
+        const chg = getAssetChangePct(asset);
+        if (chg != null) dailyChange += value * (chg / 100);
+      });
+      return { total, dailyChange };
+    }
+
+    // ============ РЕНДЕР ============
+    function render() {
+      const container = document.getElementById('categoriesContainer');
+      if (!container) return;
+      container.innerHTML = '';
+
+      const { total, dailyChange } = calculateTotals();
+      document.getElementById('totalValue').textContent = fmtRub(total);
+      const changeEl = document.getElementById('dailyChange');
+      changeEl.textContent = (dailyChange >= 0 ? '▲ +' : '▼ ') + fmtRub(Math.abs(dailyChange));
+      changeEl.className = 'change ' + (dailyChange >= 0 ? 'positive' : 'negative');
+      document.getElementById('ratesInfo').innerHTML =
+        `USD: ${state.rates.USD ? state.rates.USD.toFixed(2) + ' ₽' : '—'} &nbsp;|&nbsp; CNY: ${state.rates.CNY ? state.rates.CNY.toFixed(2) + ' ₽' : '—'}`;
+
+      state.categories.forEach(cat => {
+        const catAssets = state.assets.filter(a => a.categoryId === cat.id);
+        let catTotal = 0;
+        catAssets.forEach(a => { const p = getAssetPriceRub(a); if (p != null) catTotal += p * a.quantity; });
+        const isOpen = (cat.id === activeCategoryId);
+
+        const catEl = document.createElement('div');
+        catEl.className = 'category';
+        const header = document.createElement('div');
+        header.className = 'category-header' + (isOpen ? ' open' : '');
+        header.dataset.catId = cat.id;
+        header.innerHTML = `
+          <span class="name">${cat.name} <span style="color:#666;font-weight:400;font-size:13px">(${catAssets.length})</span></span>
+          <div class="header-right">
+            <button class="btn-plus" title="Добавить актив">+</button>
+            <span class="arrow">▼</span>
+          </div>`;
+        header.addEventListener('click', () => toggleCategory(cat.id));
+        header.querySelector('.btn-plus').addEventListener('click', e => { e.stopPropagation(); openAddAsset(cat.id); });
+
+        const listEl = document.createElement('div');
+        listEl.className = 'asset-list' + (isOpen ? ' open' : '');
+        catAssets.forEach(asset => {
+          const priceRub = getAssetPriceRub(asset);
+          const value = priceRub != null ? priceRub * asset.quantity : null;
+          const share = (value != null && catTotal > 0) ? (value / catTotal * 100) : null;
+          const changePct = getAssetChangePct(asset);
+          const changeCls = changePct == null ? '' : (changePct >= 0 ? 'positive' : 'negative');
+          const itemEl = document.createElement('div');
+          itemEl.className = 'asset-item';
+          itemEl.innerHTML = `
+            <span class="name">${asset.name || asset.ticker || '—'}</span>
+            <span class="qty">${asset.quantity} шт.</span>
+            <span class="price"><span class="val">${priceRub != null ? fmtRub(priceRub) : '—'}</span></span>
+            <span class="chg ${changeCls}">${changePct != null ? fmtPct(changePct) : '—'}</span>
+            <span class="total">${value != null ? fmtRub(value) : '—'}</span>
+            <span class="share">${share != null ? fmtPctSimple(share) : '—'}</span>
+            <div class="actions">
+              <button class="btn-icon" onclick="openEditAsset('${asset.id}')">✏️</button>
+              <button class="btn-icon" onclick="deleteAsset('${asset.id}')">🗑️</button>
+            </div>`;
+          listEl.appendChild(itemEl);
+        });
+        catEl.appendChild(header);
+        catEl.appendChild(listEl);
+        container.appendChild(catEl);
+      });
+      renderPieChart();
+    }
+
+    function toggleCategory(catId) {
+      activeCategoryId = (activeCategoryId === catId) ? null : catId;
+      document.querySelectorAll('.category').forEach(catEl => {
+        const h = catEl.querySelector('.category-header');
+        const l = catEl.querySelector('.asset-list');
+        const open = h.dataset.catId === activeCategoryId;
+        h.classList.toggle('open', open);
+        l.classList.toggle('open', open);
+      });
+      renderPieChart();
+    }
+
+    // ============ ДИАГРАММА ============
+    function renderPieChart() {
+      const box = document.getElementById('pieChartContainer');
+      if (!box) return;
+      box.innerHTML = '';
+      let items = [], title = '';
+      if (activeCategoryId) {
+        const cat = state.categories.find(c => c.id === activeCategoryId);
+        title = cat ? cat.name : 'Класс';
+        items = state.assets.filter(a => a.categoryId === activeCategoryId)
+          .map(a => { const p = getAssetPriceRub(a); return { name: a.name || a.ticker, value: p != null ? p * a.quantity : 0 }; })
+          .filter(x => x.value > 0);
+      } else {
+        title = 'Все классы';
+        items = state.categories.map(cat => {
+          const sum = state.assets.filter(a => a.categoryId === cat.id)
+            .reduce((s, a) => { const p = getAssetPriceRub(a); return s + (p != null ? p * a.quantity : 0); }, 0);
+          return { name: cat.name, value: sum };
+        }).filter(x => x.value > 0);
+      }
+      if (items.length === 0) {
+        box.innerHTML = `<div class="pie-chart-title">Распределение: <b>${title}</b></div><div class="empty-chart">Нет данных</div>`;
+        return;
+      }
+      const total = items.reduce((s, x) => s + x.value, 0);
+      const size = 190, cx = size/2, cy = size/2, radius = 78, inner = 46;
+      let startAngle = -Math.PI/2, paths = '';
+      items.forEach((item, i) => {
+        const angle = (item.value / total) * Math.PI * 2;
+        const endAngle = startAngle + angle;
+        const color = CHART_COLORS[i % CHART_COLORS.length];
+        if (angle >= Math.PI*2 - 0.0001) {
+          paths += `<circle cx="${cx}" cy="${cy}" r="${(radius+inner)/2}" fill="none" stroke="${color}" stroke-width="${radius-inner}" />`;
+        } else {
+          const x1 = cx + radius*Math.cos(startAngle), y1 = cy + radius*Math.sin(startAngle);
+          const x2 = cx + radius*Math.cos(endAngle), y2 = cy + radius*Math.sin(endAngle);
+          const x3 = cx + inner*Math.cos(endAngle), y3 = cy + inner*Math.sin(endAngle);
+          const x4 = cx + inner*Math.cos(startAngle), y4 = cy + inner*Math.sin(startAngle);
+          const large = angle > Math.PI ? 1 : 0;
+          paths += `<path d="M ${x1} ${y1} A ${radius} ${radius} 0 ${large} 1 ${x2} ${y2} L ${x3} ${y3} A ${inner} ${inner} 0 ${large} 0 ${x4} ${y4} Z" fill="${color}" />`;
+        }
+        startAngle = endAngle;
+      });
+      const svg = `<svg viewBox="0 0 ${size} ${size}" width="${size}" height="${size}">${paths}</svg>`;
+      const legend = items.map((item, i) => {
+        const pct = (item.value / total * 100).toFixed(1);
+        const color = CHART_COLORS[i % CHART_COLORS.length];
+        return `<div class="legend-row">
+          <span class="legend-color" style="background:${color};"></span>
+          <span class="legend-name">${item.name}</span>
+          <span class="legend-value">${fmtRubCompact(item.value)}</span>
+          <span class="legend-pct">${pct}%</span>
+        </div>`;
+      }).join('');
+      box.innerHTML = `
+        <div class="pie-chart-title">Распределение: <b>${title}</b> · Всего: <b>${fmtRubCompact(total)}</b></div>
+        <div class="pie-chart-body">
+          <div class="pie-chart-svg-wrap">${svg}</div>
+          <div class="pie-chart-legend">${legend}</div>
+        </div>`;
+    }
+
+    // ============ УТИЛИТЫ ============
+    function uid() { return 'id_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7); }
+    function fmtRub(n) {
+      if (n == null || isNaN(n)) return '— ₽';
+      return n.toLocaleString('ru-RU', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' ₽';
+    }
+    function fmtRubCompact(n) {
+      if (n == null || isNaN(n)) return '—';
+      const abs = Math.abs(n);
+      if (abs >= 1e6) return (n/1e6).toFixed(2) + ' млн ₽';
+      if (abs >= 1e3) return (n/1e3).toFixed(1) + ' тыс ₽';
+      return Math.round(n) + ' ₽';
+    }
+    function fmtPct(n) { return n == null ? '—' : (n >= 0 ? '+' : '') + n.toFixed(2) + '%'; }
+    function fmtPctSimple(n) { return n == null ? '—' : n.toFixed(1) + '%'; }
+    function setStatus(t) { const el = document.getElementById('statusText'); if (el) el.textContent = t; }
+    function guessType(name) {
+      const n = (name || '').toLowerCase();
+      if (n.includes('валют')) return 'currency';
+      if (n.includes('облиг') || n.includes('bond') || n.includes('линкер')) return 'bond';
+      return 'stock';
+    }
+
+    // ============ CRUD ============
+    window.openCategoryModal = () => {
+      document.getElementById('categoryNameInput').value = '';
+      document.getElementById('categoryModal').classList.add('active');
+    };
+    window.closeCategoryModal = () => document.getElementById('categoryModal').classList.remove('active');
+    window.saveCategory = () => {
+      const name = document.getElementById('categoryNameInput').value.trim();
+      if (!name) return alert('Введите название');
+      state.categories.push({ id: uid(), name });
+      saveCloudData();
+      closeCategoryModal();
+      render();
+    };
+
+    let editingAssetId = null, currentCategoryId = null;
+
+    window.updateBondFieldsVisibility = () => {
+      const bf = document.getElementById('bondFields');
+      if (bf.classList.contains('hidden')) return;
+      const bt = document.getElementById('assetBondTypeSelect').value;
+      document.getElementById('bondCurrencyField').classList.toggle('hidden', bt !== 'currency_bond');
+    };
+
+    window.openAddAsset = (categoryId) => {
+      editingAssetId = null;
+      currentCategoryId = categoryId;
+      const cat = state.categories.find(c => c.id === categoryId);
+      const type = guessType(cat?.name);
+      document.getElementById('assetModalTitle').textContent = 'Новый актив';
+      document.getElementById('assetCategoryHint').textContent = 'Класс: ' + (cat?.name || '');
+      document.getElementById('assetNameInput').value = '';
+      document.getElementById('assetTickerInput').value = '';
+      document.getElementById('assetQtyInput').value = '';
+      document.getElementById('assetCurrencySelect').value = 'RUB';
+      const bf = document.getElementById('bondFields');
+      if (type === 'bond') {
+        bf.classList.remove('hidden');
+        document.getElementById('assetBondTypeSelect').value = 'ofz';
+        document.getElementById('assetFaceValueInput').value = '';
+        document.getElementById('assetBondCurrencySelect').value = 'USD';
+        updateBondFieldsVisibility();
+      } else bf.classList.add('hidden');
+      document.getElementById('assetModal').classList.add('active');
+    };
+
+    window.openEditAsset = (assetId) => {
+      const asset = state.assets.find(a => a.id === assetId);
+      if (!asset) return;
+      editingAssetId = assetId;
+      currentCategoryId = asset.categoryId;
+      const cat = state.categories.find(c => c.id === asset.categoryId);
+      document.getElementById('assetModalTitle').textContent = 'Редактировать';
+      document.getElementById('assetCategoryHint').textContent = 'Класс: ' + (cat?.name || '');
+      document.getElementById('assetNameInput').value = asset.name || '';
+      document.getElementById('assetTickerInput').value = asset.ticker || '';
+      document.getElementById('assetQtyInput').value = asset.quantity;
+      document.getElementById('assetCurrencySelect').value = asset.currency || 'RUB';
+      const bf = document.getElementById('bondFields');
+      if (asset.type === 'bond') {
+        bf.classList.remove('hidden');
+        document.getElementById('assetBondTypeSelect').value = asset.bondType || 'ofz';
+        document.getElementById('assetFaceValueInput').value = asset.faceValue ?? '';
+        document.getElementById('assetBondCurrencySelect').value = asset.bondCurrency || 'USD';
+        updateBondFieldsVisibility();
+      } else bf.classList.add('hidden');
+      document.getElementById('assetModal').classList.add('active');
+    };
+
+    window.closeAssetModal = () => document.getElementById('assetModal').classList.remove('active');
+
+    window.saveAsset = () => {
+      const name = document.getElementById('assetNameInput').value.trim();
+      const ticker = document.getElementById('assetTickerInput').value.trim().toUpperCase();
+      const qty = parseFloat(document.getElementById('assetQtyInput').value);
+      const currency = document.getElementById('assetCurrencySelect').value;
+      if (!name) return alert('Введите название');
+      if (!currentCategoryId) return alert('Не выбран класс');
+      if (isNaN(qty) || qty <= 0) return alert('Некорректное количество');
+      const cat = state.categories.find(c => c.id === currentCategoryId);
+      const type = guessType(cat?.name);
+      if (type !== 'currency' && !ticker) return alert('Введите тикер');
+      const newAsset = { id: editingAssetId || uid(), categoryId: currentCategoryId, name, ticker, quantity: qty, currency, type };
+      if (type === 'bond') {
+        newAsset.bondType = document.getElementById('assetBondTypeSelect').value;
+        const fv = document.getElementById('assetFaceValueInput').value.trim();
+        newAsset.faceValue = fv ? parseFloat(fv) : null;
+        newAsset.bondCurrency = document.getElementById('assetBondCurrencySelect').value;
+      }
+      if (editingAssetId) {
+        const idx = state.assets.findIndex(a => a.id === editingAssetId);
+        if (idx !== -1) state.assets[idx] = newAsset;
+      } else state.assets.push(newAsset);
+      saveCloudData();
+      closeAssetModal();
+      render();
+      refreshPrices();
+    };
+
+    window.deleteAsset = (assetId) => {
+      if (!confirm('Удалить актив?')) return;
+      state.assets = state.assets.filter(a => a.id !== assetId);
+      delete state.lastPrices[assetId];
+      saveCloudData();
+      render();
+    };
+
+    // ============ ЭКСПОРТ ============
+    window.exportData = () => {
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `finance-backup-${new Date().toISOString().slice(0,10)}.json`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      setStatus('Резервная копия скачана');
+    };
+
+    // ============ ИНИЦИАЛИЗАЦИЯ ============
+    document.getElementById('refreshBtn').addEventListener('click', refreshPrices);
+    document.getElementById('addCategoryBtn').addEventListener('click', openCategoryModal);
+    document.getElementById('assetBondTypeSelect').addEventListener('change', updateBondFieldsVisibility);
+  </script>
+</body>
+</html>
