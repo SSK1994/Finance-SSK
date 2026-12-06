@@ -4,17 +4,19 @@ const viaWorker = u => WORKER_URL + encodeURIComponent(
   u.replace(/^https:\/\/iss\.moex\.com/, 'http://iss.moex.com')
 );
 const viaAllOrigins = u => 'https://api.allorigins.win/raw?url=' + encodeURIComponent(u);
-const viaCorsDev = u => 'https://cors.dev/' + u;
+const viaCodetabs = u => 'https://api.codetabs.com/v1/proxy?quest=' + encodeURIComponent(u);
 
 export const MOEX_ROUTES = [
+  { name: 'напрямую', build: u => u },
   { name: 'Worker', build: viaWorker },
-  { name: 'cors.dev', build: viaCorsDev },
   { name: 'allorigins', build: viaAllOrigins },
+  { name: 'codetabs', build: viaCodetabs },
 ];
 
 export const CBR_ROUTES = [
   { name: 'Worker', build: viaWorker },
-  { name: 'cors.dev', build: viaCorsDev },
+  { name: 'allorigins', build: viaAllOrigins },
+  { name: 'codetabs', build: viaCodetabs },
 ];
 
 let lastGoodRoute = {};
