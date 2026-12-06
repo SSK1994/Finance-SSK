@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Мои активы</title>
+  <meta name="theme-color" content="#1a1a2e">
+  <style>
+    /* ... (все стили без изменений) ... */
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #0f0f1a; color: #e0e0e0; padding: 16px; padding-bottom: 100px; max-width: 800px; margin: 0 auto; }
+    h1 { font-size: 24px; margin-bottom: 16px; color: #fff; }
+    .topbar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; gap: 12px; }
+    .topbar h1 { margin-bottom: 0; }
+    .topbar-right { display: flex; align-items: center; gap: 8px; }
+    .topbar-user { font-size: 12px; color: #888; max-width: 140px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .topbar .btn-icon { padding: 6px 8px; font-size: 14px; }
+    .summary { background: linear-gradient(135deg, #1e1e3a, #2a2a4a); border-radius: 16px; padding: 20px; margin-bottom: 20px; border: 1px solid #3a3a5a; }
+    .summary-label { font-size: 12px; color: #888; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 4px; }
+    .summary .total { font-size: 32px; font-weight: 700; color: #fff; }
+    .summary .change { font-size: 20px; font-weight: 600; margin-top: 4px; }
+    .change.positive { color: #4caf50; } .change.negative { color: #f44336; }
+    .rates { display: flex; gap: 16px; margin-top: 14px; font-size: 14px; color: #aaa; padding-top: 12px; border-top: 1px solid #2a2a4a; }
+    .category { background: #1a1a2e; border-radius: 12px; margin-bottom: 12px; border: 1px solid #2a2a4a; overflow: hidden; }
+    .category-header { display: flex; align-items: center; justify-content: space-between; padding: 14px 16px; cursor: pointer; user-select: none; background: #16213e; transition: background 0.2s; }
+    .category-header:hover { background: #1e2a4a; }
+    .category-header .name { font-weight: 600; font-size: 16px; }
+    .header-right { display: flex; align-items: center; gap: 10px; }
+    .category-header .arrow { transition: transform 0.2s; color: #888; }
+    .category-header.open .arrow { transform: rotate(180deg); }
+    .btn-plus { width: 28px; height: 28px; border-radius: 50%; background: #2a3a6a; color: #7eb8ff; border: 1px solid #3a4a8a; font-size: 18px; line-height: 1; cursor: pointer; display: flex; align-items: center; justify-content: center; padding: 0; transition: background 0.2s; }
+    .btn-plus:hover { background: #3a4a8a; color: #fff; }
+    .asset-list { display: none; padding: 8px 0; } .asset-list.open { display: block; }
+    .asset-item { display: flex; align-items: center; padding: 10px 16px; border-bottom: 1px solid #222; gap: 10px; }
+    .asset-item:last-child { border-bottom: none; }
+    .asset-item .name { font-weight: 600; color: #e0e0e0; flex: 2; min-width: 90px; }
+    .asset-item .qty { color: #888; font-size: 13px; min-width: 60px; text-align: right; }
+    .asset-item .price { text-align: right; min-width: 80px; } .asset-item .price .val { font-weight: 600; }
+    .asset-item .chg { text-align: right; min-width: 70px; font-size: 13px; font-weight: 600; }
+    .asset-item .chg.positive { color: #4caf50; } .asset-item .chg.negative { color: #f44336; }
+    .asset-item .total { font-weight: 600; color: #fff; min-width: 90px; text-align: right; }
+    .asset-item .share { color: #7eb8ff; font-size: 13px; min-width: 45px; text-align: right; }
+    .asset-item .actions { display: flex; gap: 4px; }
+    .btn-icon { background: none; border: 1px solid #333; color: #aaa; border-radius: 6px; padding: 4px 6px; cursor: pointer; font-size: 11px; }
+    .btn-icon:hover { border-color: #7eb8ff; color: #7eb8ff; }
+    .btn { background: #16213e; color: #7eb8ff; border: 1px solid #2a3a6a; border-radius: 10px; padding: 12px 20px; cursor: pointer; font-size: 15px; font-weight: 600; width: 100%; margin-top: 8px; transition: background 0.2s; }
+    .btn:hover { background: #1e2a5a; }
+    .btn-refresh { position: fixed; bottom: 16px; left: 16px; right: 16px; max-width: 768px; margin: 0 auto; z-index: 50; background: #2a3a6a; border-color: #3a4a8a; color: #fff; }
+    .btn-refresh:hover { background: #3a4a8a; }
+    .btn-google { background: #fff; color: #333; border: 1px solid #dadce0; display: flex; align-items: center; justify-content: center; gap: 10px; font-weight: 600; font-size: 15px; padding: 12px 20px; }
+    .btn-google:hover { background: #f5f5f5; } .btn-google svg { width: 20px; height: 20px; flex-shrink: 0; }
+    .modal-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.7); z-index: 100; align-items: center; justify-content: center; padding: 20px; }
+    .modal-overlay.active { display: flex; }
+    .modal { background: #1a1a2e; border-radius: 16px; padding: 24px; width: 100%; max-width: 400px; border: 1px solid #2a2a4a; max-height: 90vh; overflow-y: auto; }
+    .modal h3 { margin-bottom: 16px; color: #fff; }
+    .modal label { display: block; font-size: 13px; color: #888; margin-bottom: 4px; margin-top: 12px; }
+    .modal input, .modal select { width: 100%; padding: 10px 12px; border-radius: 8px; border: 1px solid #333; background: #0f0f1a; color: #e0e0e0; font-size: 15px; outline: none; }
+    .modal input:focus, .modal select:focus { border-color: #7eb8ff; }
+    .modal .modal-actions { display: flex; gap: 8px; margin-top: 20px; } .modal .modal-actions .btn { margin-top: 0; }
+    .btn-secondary { background: #2a2a4a; color: #ccc; border-color: #3a3a5a; }
+    .status { font-size: 12px; color: #666; text-align: center; margin-top: 8px; word-break: break-word; } .hidden { display: none; }
+    #authScreen { max-width: 360px; margin: 80px auto; background: #1a1a2e; border-radius: 16px; padding: 32px; border: 1px solid #2a2a4a; text-align: center; }
+    #authScreen h2 { color: #fff; margin-bottom: 8px; font-size: 22px; }
+    #authScreen .auth-subtitle { color: #888; font-size: 13px; margin-bottom: 24px; }
+    #authError { color: #f44336; font-size: 13px; text-align: center; margin-top: 16px; min-height: 18px; }
+    .pie-chart-box { background: #1a1a2e; border-radius: 12px; padding: 16px; margin-bottom: 12px; border: 1px solid #2a2a4a; }
+    .pie-chart-title { font-size: 13px; color: #888; margin-bottom: 10px; } .pie-chart-title b { color: #fff; }
+    .pie-chart-body { display: flex; flex-wrap: wrap; gap: 20px; align-items: center; justify-content: center; }
+    .pie-chart-svg-wrap { flex-shrink: 0; } .pie-chart-legend { flex: 1; min-width: 220px; }
+    .legend-row { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid #222; font-size: 13px; }
+    .legend-row:last-child { border-bottom: none; }
+    .legend-color { width: 12px; height: 12px; border-radius: 3px; flex-shrink: 0; }
+    .legend-name { flex: 1; } .legend-value { color: #aaa; font-size: 12px; white-space: nowrap; }
+    .legend-pct { color: #7eb8ff; font-size: 12px; min-width: 48px; text-align: right; white-space: nowrap; }
+    .empty-chart { color: #666; text-align: center; padding: 20px; font-size: 14px; }
+    @media (max-width: 650px) { .asset-item { flex-wrap: wrap; } .asset-item .qty, .asset-item .price, .asset-item .chg, .asset-item .total, .asset-item .share { text-align: left; min-width: auto; } }
+  </style>
+</head>
+<body>
+
+  <!-- Экран входа (без изменений) -->
+  <div id="authScreen">
+    <h2>📊 Мои активы</h2>
+    <div class="auth-subtitle">Войдите, чтобы синхронизировать данные между устройствами</div>
+    <button class="btn btn-google" onclick="handleGoogleLogin()">
+      <svg viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3c-1.6 4.7-6.1 8-11.3 8-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.6 15.1 18.9 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2c-2 1.5-4.5 2.4-7.2 2.4-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.3-2.2 4.2-4.1 5.5l6.2 5.2C41 35.3 44 30.1 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>
+      Войти через Google
+    </button>
+    <div id="authError"></div>
+  </div>
+
+  <!-- Основное приложение (без изменений) -->
+  <div id="appScreen" class="hidden">
+    <div class="topbar">
+      <h1>📊 Мои активы</h1>
+      <div class="topbar-right">
+        <span id="userEmail" class="topbar-user"></span>
+        <button class="btn-icon" onclick="exportData()" title="Скачать резервную копию (JSON)">💾</button>
+        <button class="btn-icon" onclick="handleLogout()" title="Выйти" style="color:#f44336;border-color:#f44336;">🚪</button>
+      </div>
+    </div>
+    <div class="summary">
+      <div class="summary-label">Общая стоимость</div>
+      <div class="total" id="totalValue">— ₽</div>
+      <div class="summary-label" style="margin-top:14px;">Изменение за день</div>
+      <div class="change" id="dailyChange">—</div>
+      <div class="rates" id="ratesInfo"></div>
+    </div>
+    <div id="categoriesContainer"></div>
+    <div class="pie-chart-box" id="pieChartContainer"></div>
+    <div class="status" id="statusText">Данные загружаются...</div>
+    <button class="btn" id="addCategoryBtn" style="margin-top: 16px;">➕ Добавить класс активов</button>
+    <button class="btn btn-refresh" id="refreshBtn">🔄 Обновить цены</button>
+  </div>
+
+  <!-- Модальные окна (без изменений) -->
+  <div class="modal-overlay" id="categoryModal"><div class="modal"><h3>Новый класс активов</h3><label>Название</label><input type="text" id="categoryNameInput" placeholder="Например: Акции, Валюта, Облигации"><div class="modal-actions"><button class="btn btn-secondary" onclick="closeCategoryModal()">Отмена</button><button class="btn" onclick="saveCategory()">Сохранить</button></div></div></div>
+  <div class="modal-overlay" id="assetModal"><div class="modal"><h3 id="assetModalTitle">Новый актив</h3><div id="assetCategoryHint" style="font-size:13px;color:#7eb8ff;margin-bottom:8px;"></div><label>Название</label><input type="text" id="assetNameInput" placeholder="Например: Сбербанк, ОФЗ 26238"><label>Тикер / ISIN (для загрузки цены с MOEX)</label><input type="text" id="assetTickerInput" placeholder="SBER, SU26238RMFS4..."><label>Количество</label><input type="number" id="assetQtyInput" placeholder="10" step="any" min="0"><label>Валюта актива</label><select id="assetCurrencySelect"><option value="RUB">RUB (₽)</option><option value="USD">USD ($)</option><option value="CNY">CNY (¥)</option></select><div id="bondFields" class="hidden"><label>Тип облигации</label><select id="assetBondTypeSelect"><option value="linker">Линкер</option><option value="ofz">ОФЗ</option><option value="corporate">Корпоративная (рублёвая)</option><option value="currency_bond">Валютная</option></select><label>Номинал (оставьте пустым — подтянется с MOEX для линкеров)</label><input type="number" id="assetFaceValueInput" placeholder="1000" step="any" min="0"><div id="bondCurrencyField" class="hidden"><label>Валюта номинала</label><select id="assetBondCurrencySelect"><option value="USD">USD ($)</option><option value="CNY">CNY (¥)</option></select></div></div><div class="modal-actions"><button class="btn btn-secondary" onclick="closeAssetModal()">Отмена</button><button class="btn" onclick="saveAsset()">Сохранить</button></div></div></div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
+    import {
+      getAuth, GoogleAuthProvider, signInWithPopup,
+      onAuthStateChanged, signOut
+    } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
+    // ИЗМЕНЕНИЕ: импортируем initializeFirestore вместо getFirestore
+    import {
+      initializeFirestore, doc, getDoc, setDoc
+    } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyBK8IFAMAmkej3IqoWyb4na-qxNGkmuP8Y",
+      authDomain: "finance-ssk.firebaseapp.com",
+      projectId: "finance-ssk",
+      storageBucket: "finance-ssk.firebasestorage.app",
+      messagingSenderId: "87477341276",
+      appId: "1:87477341276:web:be6c7b96716e62dc056a99"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    // ИЗМЕНЕНИЕ: принудительно включаем Long Polling для обхода CORS
+    const db = initializeFirestore(app, {
+      experimentalForceLongPolling: true,
+      useFetchStreams: false,
+    });
+    const googleProvider = new GoogleAuthProvider();
+
+    let state = {
+      categories: [],
+      assets: [],
+      rates: { USD: null, CNY: null },
+      prevRates: { USD: null, CNY: null },
+      lastPrices: {}
+    };
+
+    let activeCategoryId = null;
+    let currentUser = null;
+    let saveTimeout = null;
+
+    const CHART_COLORS = ['#5B8FF9', '#5AD8A6', '#F6BD16', '#E8684A', '#6DC8EC', '#9270CA', '#FF9D4D', '#269A99', '#FF99C3', '#74C0FC'];
+
+    // ============ ПРОКСИ ============
+    // Ваш Worker для ЦБ (он работает стабильно)
+    const CBR_PROXY = 'https://finance-ssk.sergey-kochegarov94.workers.dev/?url=';
+    // Публичный прокси для MOEX (обходим ошибку 526)
+    const MOEX_PROXIES = [
+      'https://api.allorigins.win/raw?url=',
+      'https://api.codetabs.com/v1/proxy?quest=',
+    ];
+
+    async function fetchTextWithProxy(url) {
+      // Если это запрос к MOEX — используем публичные прокси
+      if (url.includes('iss.moex.com')) {
+        let lastErr;
+        for (const proxy of MOEX_PROXIES) {
+          try {
+            const proxyUrl = proxy + encodeURIComponent(url);
+            const resp = await fetch(proxyUrl);
+            if (!resp.ok) { lastErr = new Error('HTTP ' + resp.status); continue; }
+            const text = await resp.text();
+            if (text && text.length > 20) return text;
+          } catch (e) { lastErr = e; }
+        }
+        throw lastErr || new Error('Все прокси для MOEX недоступны');
+      }
+      // Для всех остальных (включая ЦБ) — используем ваш Worker
+      const proxyUrl = CBR_PROXY + encodeURIComponent(url);
+      const resp = await fetch(proxyUrl);
+      if (!resp.ok) throw new Error('HTTP ' + resp.status);
+      return await resp.text();
+    }
+
+    // ... (остальные функции: аутентификация, загрузка данных, расчёты, рендер, CRUD — без изменений) ...
+
+    // Для краткости ответа я не дублирую все функции полностью, так как они не менялись.
+    // Важно: вставьте сюда остальной код из вашего текущего файла index.html,
+    // начиная с раздела "АУТЕНТИФИКАЦИЯ" и до конца скрипта.
+
+  </script>
+</body>
+</html>
