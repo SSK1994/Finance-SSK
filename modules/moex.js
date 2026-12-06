@@ -14,7 +14,6 @@ const anyNum = v => {
   const n = parseFloat(String(v).replace(',', '.'));
   return isFinite(n) ? n : null;
 };
-const livePrice = r => posNum(r?.LAST) ?? posNum(r?.LCURRENTPRICE) ?? posNum(r?.MARKETPRICE);
 
 async function fetchMoex(url, blockIds) {
   const text = await fetchViaRoutes('moex', MOEX_ROUTES, url, t => t.includes('<data'));
@@ -31,29 +30,64 @@ async function fetchMoex(url, blockIds) {
   return out;
 }
 
+// Новая логика: запрашиваем котировки по одному тикеру
 async function fetchAllStockPrices(tickers) {
   const prices = {}, errors = [];
-  for (const board of ['TQBR', 'TQTF']) {
-    const pending = tickers.filter(t => !prices[t]);
-    if (pending.length === 0) break;
-    const url = `https://iss.moex.com/iss/engines/stock/markets/shares/boards/${board}/securities.xml?iss.meta=off&iss.only=securities,marketdata&securities.columns=SECID,PREVPRICE&marketdata.columns=SECID,LAST,MARKETPRICE,LASTCHANGEPRCNT`;
-    let data;
-    try { data = await fetchMoex(url, ['securities', 'marketdata']); }
-    catch (e) { errors.push(`${board}: ${e.message}`); continue; }
-    const sec = {}, md = {};
-    data.securities.forEach(r => { if (r.SECID) sec[r.SECID] = r; });
-    data.marketdata.forEach(r => { if (r.SECID) md[r.SECID] = r; });
-    for (const t of pending) {
-      const m = md[t] || {}, s = sec[t] || {};
-      const live = posNum(m.LAST) ?? posNum(m.MARKETPRICE);
+  
+  for (const ticker of tickers) {
+    let success = false;
+    
+    // Сначала пробуем основную доску TQBR
+    const urlTqbr = `https://iss.moex.com/iss/engines/stock/markets/shares/boards/TQBR/securities/${ticker}.xml?iss.meta=off&iss.only=securities,marketdata&securities.columns=SECID,PREVPRICE&marketdata.columns=SECID,LAST,MARKETPRICE,LASTCHANGEPRCNT`;
+    
+    try {
+      const data = await fetchMoex(urlTqbr, ['securities', 'marketdata']);
+      const sec = data.securities[0] || {};
+      const md = data.marketdata[0] || {};
+      
+      const live = posNum(md.LAST) ?? posNum(md.MARKETPRICE);
       if (live != null) {
-        prices[t] = { price: live, changePct: anyNum(m.LASTCHANGEPRCNT), source: board };
+        prices[ticker] = { price: live, changePct: anyNum(md.LASTCHANGEPRCNT), source: 'TQBR' };
+        success = true;
       } else {
-        const prev = posNum(s.PREVPRICE);
-        if (prev != null) prices[t] = { price: prev, changePct: null, source: board + ' (закрытие)' };
+        const prev = posNum(sec.PREVPRICE);
+        if (prev != null) {
+          prices[ticker] = { price: prev, changePct: null, source: 'TQBR (закрытие)' };
+          success = true;
+        }
+      }
+    } catch (e) {
+      // Если TQBR не ответил, идем в fallback (TQTF)
+    }
+
+    // Если TQBR не дал результата, пробуем TQTF (для ETF и выходных дней)
+    if (!success) {
+      const urlTqtf = `https://iss.moex.com/iss/engines/stock/markets/shares/boards/TQTF/securities/${ticker}.xml?iss.meta=off&iss.only=securities,marketdata&securities.columns=SECID,PREVPRICE&marketdata.columns=SECID,LAST,MARKETPRICE,LASTCHANGEPRCNT`;
+      try {
+        const data = await fetchMoex(urlTqtf, ['securities', 'marketdata']);
+        const sec = data.securities[0] || {};
+        const md = data.marketdata[0] || {};
+        
+        const live = posNum(md.LAST) ?? posNum(md.MARKETPRICE);
+        if (live != null) {
+          prices[ticker] = { price: live, changePct: anyNum(md.LASTCHANGEPRCNT), source: 'TQTF' };
+          success = true;
+        } else {
+          const prev = posNum(sec.PREVPRICE);
+          if (prev != null) {
+            prices[ticker] = { price: prev, changePct: null, source: 'TQTF (закрытие)' };
+            success = true;
+          }
+        }
+      } catch (e) {
+        errors.push(`${ticker}: ${e.message}`);
       }
     }
+    
+    // Пауза 300мс, чтобы Мосбиржа не блокировала за частые запросы
+    await sleep(300); 
   }
+  
   return { prices, errors };
 }
 
@@ -81,6 +115,8 @@ async function fetchBondData(ticker, type) {
     accruedInt: anyNum(sec.ACCRUEDINT)
   };
 }
+
+const livePrice = r => posNum(r?.LAST) ?? posNum(r?.LCURRENTPRICE) ?? posNum(r?.MARKETPRICE);
 
 async function fetchCbrRates() {
   const text = await fetchViaRoutes('cbr', CBR_ROUTES, 'https://www.cbr.ru/scripts/XML_daily.asp', t => t.includes('<ValCurs'));
@@ -113,7 +149,6 @@ export async function refreshPrices() {
       }
     });
 
-    // Добавили deposit сюда
     const stockAssets = state.assets.filter(a => (a.type === 'stock' || a.type === 'cash' || a.type === 'deposit') && a.ticker && a.ticker !== '1');
     if (stockAssets.length > 0) {
       const tickers = [...new Set(stockAssets.map(a => a.ticker))];
@@ -140,7 +175,7 @@ export async function refreshPrices() {
         } catch (e) {
           problems.push(`${asset.ticker}: ${e.message}`);
         }
-        await sleep(150);
+        await sleep(300);
       }
     }
 
