@@ -38,18 +38,14 @@ function getCurrentType() {
 
 function updateAssetFormFields() {
   const type = getCurrentType();
-  const depositFields = document.getElementById('depositFields');
-  const tickerFields = document.getElementById('tickerFields');
   const currencyBondFields = document.getElementById('currencyBondFields');
   const tickerLabel = document.getElementById('tickerLabel');
 
-  depositFields.classList.toggle('hidden', type !== 'deposit');
-  tickerFields.classList.toggle('hidden', type === 'deposit');
   currencyBondFields.classList.toggle('hidden', type !== 'currency_bond');
 
   if (type === 'bond' || type === 'linker' || type === 'currency_bond') {
     tickerLabel.textContent = 'ISIN';
-  } else if (type === 'stock' || type === 'cash') {
+  } else if (type === 'stock' || type === 'cash' || type === 'deposit') {
     tickerLabel.textContent = 'Тикер (если "1" — просто рубли)';
   }
 }
@@ -63,7 +59,6 @@ export function openAddAsset(categoryId) {
   document.getElementById('assetModalTitle').textContent = 'Новый актив';
   document.getElementById('assetCategoryHint').textContent = 'Класс: ' + (cat?.name || '') + ' · ' + typeName(type);
   document.getElementById('assetNameInput').value = '';
-  document.getElementById('assetAmountInput').value = '';
   document.getElementById('assetTickerInput').value = '';
   document.getElementById('assetQtyInput').value = '';
   document.getElementById('assetBondCurrencySelect').value = 'USD';
@@ -83,7 +78,6 @@ export function openEditAsset(assetId) {
   document.getElementById('assetModalTitle').textContent = 'Редактировать';
   document.getElementById('assetCategoryHint').textContent = 'Класс: ' + (cat?.name || '') + ' · ' + typeName(getCategoryType(cat));
   document.getElementById('assetNameInput').value = asset.name || '';
-  document.getElementById('assetAmountInput').value = asset.amount ?? '';
   document.getElementById('assetTickerInput').value = asset.ticker || '';
   document.getElementById('assetQtyInput').value = asset.quantity ?? '';
   document.getElementById('assetBondCurrencySelect').value = asset.bondCurrency || 'USD';
@@ -105,23 +99,18 @@ export function saveAsset() {
 
   const newAsset = { id: editingAssetId || uid(), categoryId: currentCategoryId, type, name };
 
-  if (type === 'deposit') {
-    const amount = parseFloat(document.getElementById('assetAmountInput').value);
-    if (isNaN(amount) || amount < 0) return alert('Введите сумму вклада');
-    newAsset.amount = amount;
-  } else {
-    const ticker = document.getElementById('assetTickerInput').value.trim().toUpperCase();
-    const qty = parseFloat(document.getElementById('assetQtyInput').value);
-    if (!ticker) return alert('Введите тикер/ISIN');
-    if (isNaN(qty) || qty <= 0) return alert('Введите количество');
-    newAsset.ticker = ticker;
-    newAsset.quantity = qty;
+  const ticker = document.getElementById('assetTickerInput').value.trim().toUpperCase();
+  const qty = parseFloat(document.getElementById('assetQtyInput').value);
+  if (!ticker) return alert('Введите тикер/ISIN');
+  if (isNaN(qty) || qty <= 0) return alert('Введите количество');
+  
+  newAsset.ticker = ticker;
+  newAsset.quantity = qty;
 
-    if (type === 'currency_bond') {
-      newAsset.bondCurrency = document.getElementById('assetBondCurrencySelect').value;
-      const fv = parseFloat(document.getElementById('assetFaceValueInput').value);
-      newAsset.faceValue = isNaN(fv) || fv <= 0 ? 1000 : fv;
-    }
+  if (type === 'currency_bond') {
+    newAsset.bondCurrency = document.getElementById('assetBondCurrencySelect').value;
+    const fv = parseFloat(document.getElementById('assetFaceValueInput').value);
+    newAsset.faceValue = isNaN(fv) || fv <= 0 ? 1000 : fv;
   }
 
   if (editingAssetId) {
