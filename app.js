@@ -19,10 +19,6 @@ Object.assign(window, {
 // Кнопка обновления цен
 document.getElementById('refreshBtn').addEventListener('click', refreshPrices);
 
-// Кнопка добавления класса (если её нет в HTML — пропускаем)
-const addCategoryBtn = document.getElementById('addCategoryBtn');
-if (addCategoryBtn) addCategoryBtn.addEventListener('click', openCategoryModal);
-
 window.addEventListener('beforeunload', saveLocalBackup);
 window.addEventListener('pagehide', saveLocalBackup);
 document.addEventListener('visibilitychange', () => {
