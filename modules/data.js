@@ -1,22 +1,21 @@
 import { WORKER_URL } from './config.js';
 
-// Добавляем уникальный штамп времени, чтобы Хром не брал данные из кэша
+// Убрали сломанный '&t=Date.now()'. Кэш теперь обходится через fetch cache: 'no-store'
 const viaWorker = u => WORKER_URL + encodeURIComponent(
   u.replace(/^https:\/\/iss\.moex\.com/, 'http://iss.moex.com')
-) + '&t=' + Date.now();
+);
 
 const viaAllOrigins = u => 'https://api.allorigins.win/raw?url=' + encodeURIComponent(u);
-const viaCorsProxy = u => 'https://corsproxy.io/?url=' + encodeURIComponent(u);
 
 export const MOEX_ROUTES = [
-  { name: 'напрямую', build: u => u + (u.includes('?') ? '&' : '?') + 't=' + Date.now() },
+  { name: 'напрямую', build: u => u },
   { name: 'Worker', build: viaWorker },
+  { name: 'allorigins', build: viaAllOrigins },
 ];
 
 export const CBR_ROUTES = [
   { name: 'Worker', build: viaWorker },
   { name: 'allorigins', build: viaAllOrigins },
-  { name: 'corsproxy', build: viaCorsProxy },
 ];
 
 let lastGoodRoute = {};
@@ -30,7 +29,10 @@ export function resetRouteCache() {
 async function fetchWithTimeout(url, ms = 10000) {
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), ms);
-  try { return await fetch(url, { signal: ctrl.signal }); }
+  try { 
+    // cache: 'no-store' заставляет браузер всегда запрашивать свежие данные, игнорируя кэш
+    return await fetch(url, { signal: ctrl.signal, cache: 'no-store' }); 
+  }
   finally { clearTimeout(timer); }
 }
 
@@ -40,6 +42,7 @@ export async function fetchViaRoutes(setName, routes, url, looksValid) {
   const order = [first, ...routes.map((_, i) => i).filter(i => i !== first)];
   const errors = [];
   let gotResponse = false;
+  
   for (const i of order) {
     const route = routes[i];
     try {
