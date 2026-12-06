@@ -1,25 +1,60 @@
-export default {
-  async fetch(request) {
-    const url = new URL(request.url);
-    const targetUrl = url.searchParams.get('url');
-    if (!targetUrl) {
-      return new Response('Missing "url" parameter', { status: 400 });
-    }
+import { WORKER_URL } from './config.js';
+
+const viaWorker = u => WORKER_URL + encodeURIComponent(
+  u.replace(/^https:\/\/iss\.moex\.com/, 'http://iss.moex.com')
+);
+const viaAllOrigins = u => 'https://api.allorigins.win/raw?url=' + encodeURIComponent(u);
+const viaCorsDev = u => 'https://cors.dev/' + u;
+
+export const MOEX_ROUTES = [
+  { name: 'Worker', build: viaWorker },
+  { name: 'cors.dev', build: viaCorsDev },
+  { name: 'allorigins', build: viaAllOrigins },
+];
+
+export const CBR_ROUTES = [
+  { name: 'Worker', build: viaWorker },
+  { name: 'cors.dev', build: viaCorsDev },
+];
+
+let lastGoodRoute = {};
+let routeDown = {};
+
+export function resetRouteCache() {
+  lastGoodRoute = {};
+  routeDown = {};
+}
+
+async function fetchWithTimeout(url, ms = 15000) {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), ms);
+  try { 
+    return await fetch(url, { signal: ctrl.signal, cache: 'no-store' }); 
+  }
+  finally { clearTimeout(timer); }
+}
+
+export async function fetchViaRoutes(setName, routes, url, looksValid) {
+  if (routeDown[setName]) throw new Error('нет связи ни по одному маршруту');
+  const first = lastGoodRoute[setName] ?? 0;
+  const order = [first, ...routes.map((_, i) => i).filter(i => i !== first)];
+  const errors = [];
+  let gotResponse = false;
+  
+  for (const i of order) {
+    const route = routes[i];
     try {
-      const response = await fetch(targetUrl, {
-        headers: {
-          'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
-          'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8',
-          'Accept-Language': 'ru-RU,ru;q=0.9,en-US;q=0.8,en;q=0.7',
-        },
-      });
-      const newResponse = new Response(response.body, response);
-      newResponse.headers.set('Access-Control-Allow-Origin', '*');
-      newResponse.headers.set('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
-      newResponse.headers.set('Access-Control-Allow-Headers', '*');
-      return newResponse;
+      const resp = await fetchWithTimeout(route.build(url));
+      gotResponse = true;
+      if (!resp.ok) { errors.push(`${route.name}: HTTP ${resp.status}`); continue; }
+      const text = await resp.text();
+      if (!looksValid(text)) { errors.push(`${route.name}: ответ не похож на данные`); continue; }
+      lastGoodRoute[setName] = i;
+      return text;
     } catch (e) {
-      return new Response('Proxy error: ' + e.message, { status: 502 });
+      errors.push(`${route.name}: ${e.name === 'AbortError' ? 'таймаут' : (e.message || 'сеть/CORS')}`);
     }
-  },
-};
+  }
+  if (!gotResponse) routeDown[setName] = true;
+  throw new Error(errors.join('; '));
+}
