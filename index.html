@@ -116,6 +116,8 @@
     .modal .modal-actions .btn { margin-top: 0; }
     .btn-secondary { background: #2a2a4a; color: #ccc; border-color: #3a3a5a; }
     .status { font-size: 12px; color: #666; text-align: center; margin-top: 8px; word-break: break-word; white-space: pre-line; }
+    .status.error { color: #f44336; }
+    .status.warn { color: #ff9800; }
     .hidden { display: none; }
 
     #authScreen {
@@ -159,7 +161,6 @@
 </head>
 <body>
 
-  <!-- Экран входа -->
   <div id="authScreen">
     <h2>📊 Мои активы</h2>
     <div class="auth-subtitle">Войдите, чтобы синхронизировать данные между устройствами</div>
@@ -175,7 +176,6 @@
     <div id="authError"></div>
   </div>
 
-  <!-- Основное приложение -->
   <div id="appScreen" class="hidden">
     <div class="topbar">
       <h1>📊 Мои активы</h1>
@@ -205,7 +205,6 @@
     <button class="btn btn-refresh" id="refreshBtn">🔄 Обновить цены</button>
   </div>
 
-  <!-- Модальное окно категории -->
   <div class="modal-overlay" id="categoryModal">
     <div class="modal">
       <h3>Новый класс активов</h3>
@@ -218,7 +217,6 @@
     </div>
   </div>
 
-  <!-- Модальное окно актива -->
   <div class="modal-overlay" id="assetModal">
     <div class="modal">
       <h3 id="assetModalTitle">Новый актив</h3>
@@ -268,7 +266,6 @@
     </div>
   </div>
 
-  <!-- Firebase SDK v13.4.0 -->
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
     import {
@@ -276,7 +273,8 @@
       onAuthStateChanged, signOut
     } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
     import {
-      initializeFirestore, doc, getDoc, setDoc
+      initializeFirestore, persistentLocalCache, persistentSingleTabManager,
+      doc, getDoc, setDoc
     } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
 
     const firebaseConfig = {
@@ -291,10 +289,26 @@
     const app = initializeApp(firebaseConfig);
     const auth = getAuth(app);
 
-    const db = initializeFirestore(app, {
-      experimentalForceLongPolling: true,
-      useFetchStreams: false,
-    });
+    // Firestore с локальным кешем и Long Polling
+    let db;
+    try {
+      db = initializeFirestore(app, {
+        localCache: persistentLocalCache({ tabManager: persistentSingleTabManager() }),
+        experimentalForceLongPolling: true,
+        useFetchStreams: false
+      });
+    } catch (e) {
+      console.warn("Persistent cache unavailable, fallback to memory:", e);
+      try {
+        db = initializeFirestore(app, {
+          experimentalForceLongPolling: true,
+          useFetchStreams: false
+        });
+      } catch (e2) {
+        console.error("Firestore init failed entirely:", e2);
+        db = null;
+      }
+    }
 
     const googleProvider = new GoogleAuthProvider();
 
@@ -309,13 +323,12 @@
     let activeCategoryId = null;
     let currentUser = null;
     let saveTimeout = null;
+    let cloudAvailable = true; // если стало false — больше не пытаемся, чтобы не спамить
 
     const CHART_COLORS = ['#5B8FF9', '#5AD8A6', '#F6BD16', '#E8684A', '#6DC8EC', '#9270CA', '#FF9D4D', '#269A99', '#FF99C3', '#74C0FC'];
     const STORAGE_BACKUP_KEY = 'finance_state_backup';
 
     // ============ МАРШРУТЫ ЗАГРУЗКИ ============
-    // Worker — ваш Cloudflare Worker (работает как прокси: ?url=<адрес>)
-    // Для MOEX заменяем https на http, чтобы обойти ошибку SSL-сертификата (526)
     const WORKER = 'https://finance-ssk.sergey-kochegarov94.workers.dev/?url=';
     const viaWorker = u => WORKER + encodeURIComponent(
       u.replace(/^https:\/\/iss\.moex\.com/, 'http://iss.moex.com')
@@ -403,6 +416,7 @@
         document.getElementById('appScreen').classList.add('hidden');
         document.getElementById('userEmail').textContent = '';
         state = { categories: [], assets: [], rates: { USD: null, CNY: null }, prevRates: { USD: null, CNY: null }, lastPrices: {} };
+        cloudAvailable = true;
       }
     });
 
@@ -410,7 +424,7 @@
     async function loadCloudData() {
       if (!currentUser) return;
 
-      // 1. Мгновенно показываем локальную копию — данные не пропадают при перезагрузке
+      // 1. Мгновенно показываем локальную копию
       try {
         const raw = localStorage.getItem(STORAGE_BACKUP_KEY);
         if (raw) {
@@ -427,7 +441,15 @@
       } catch (e) { console.warn('localStorage load failed:', e); }
 
       // 2. Синхронизация с Firestore
-      setStatus('Загрузка данных...');
+      if (!db || !cloudAvailable) {
+        ensureInitialCategories();
+        render();
+        setStatus('Работа в локальном режиме (облако недоступно)', 'warn');
+        refreshPrices();
+        return;
+      }
+
+      setStatus('Синхронизация с облаком...');
       try {
         const ref = doc(db, 'users', currentUser.uid);
         const snap = await getDoc(ref);
@@ -435,7 +457,6 @@
         if (snap.exists()) {
           const cloud = snap.data();
           if (cloud.categories?.length || cloud.assets?.length) {
-            // В Firestore есть данные — они приоритетнее локального кэша
             state = {
               categories: cloud.categories || [],
               assets: cloud.assets || [],
@@ -444,53 +465,86 @@
               lastPrices: cloud.lastPrices || {}
             };
           } else if (state.categories?.length || state.assets?.length) {
-            // В Firestore пусто, но локально данные есть — восстанавливаем в облако
             await saveCloudData(true);
           }
         } else if (state.categories?.length || state.assets?.length) {
           await saveCloudData(true);
         } else {
-          state.categories = [
-            { id: 'cat_stocks', name: 'Акции' },
-            { id: 'cat_bonds', name: 'Облигации' },
-            { id: 'cat_currency', name: 'Валюта' }
-          ];
-          state.assets = [];
+          ensureInitialCategories();
           await saveCloudData(true);
         }
 
         render();
-        setStatus('Данные загружены');
-        refreshPrices();
+        setStatus('Данные синхронизированы');
       } catch (e) {
-        console.error('loadCloudData:', e);
-        setStatus('Ошибка синхронизации с Firebase (используются локальные данные)');
-        if (!state.categories?.length && !state.assets?.length) {
-          state.categories = [
-            { id: 'cat_stocks', name: 'Акции' },
-            { id: 'cat_bonds', name: 'Облигации' },
-            { id: 'cat_currency', name: 'Валюта' }
-          ];
-          state.assets = [];
-          render();
+        console.error('Firestore getDoc failed:', { code: e.code, message: e.message, error: e });
+        const code = (e.code || '').toString().toLowerCase();
+        const msg = (e.message || '').toString().toLowerCase();
+        const isNetwork =
+          code === 'unavailable' ||
+          code === 'deadline-exceeded' ||
+          code === 'internal' ||
+          msg.includes('offline') ||
+          msg.includes('unavailable') ||
+          msg.includes('network') ||
+          msg.includes('failed to get document') ||
+          msg.includes('transport');
+
+        if (isNetwork) {
+          setStatus('Облако недоступно (сеть). Работаем офлайн, данные сохранены локально.', 'warn');
+        } else if (code === 'permission-denied') {
+          setStatus('Нет доступа к облаку (проверьте правила Firestore).\nДанные сохранены локально.', 'error');
+        } else {
+          setStatus(`Ошибка синхронизации: ${e.code || e.message || 'неизвестная'}.\nДанные сохранены локально.`, 'error');
         }
+
+        ensureInitialCategories();
+        render();
+      }
+
+      // Всегда запускаем обновление цен и не ждём Firestore
+      refreshPrices();
+    }
+
+    function ensureInitialCategories() {
+      if (!state.categories?.length && !state.assets?.length) {
+        state.categories = [
+          { id: 'cat_stocks', name: 'Акции' },
+          { id: 'cat_bonds', name: 'Облигации' },
+          { id: 'cat_currency', name: 'Валюта' }
+        ];
+        state.assets = [];
       }
     }
 
     function saveCloudData(immediate = false) {
-      // Всегда мгновенно пишем в localStorage — защита от потери при перезагрузке
       try { localStorage.setItem(STORAGE_BACKUP_KEY, JSON.stringify(state)); } catch (e) {}
 
-      if (!currentUser) return;
+      if (!currentUser || !db || !cloudAvailable) return;
 
       const doSave = async () => {
         try {
           const ref = doc(db, 'users', currentUser.uid);
           await setDoc(ref, state, { merge: true });
           console.log('Сохранено в Firebase');
+          // Если получилось — значит, соединение восстановилось
+          cloudAvailable = true;
         } catch (e) {
-          console.error('saveCloudData:', e);
-          setStatus('Ошибка сохранения в Firebase: ' + e.message + ' (данные сохранены локально)');
+          const code = (e.code || '').toString().toLowerCase();
+          const msg = (e.message || '').toString().toLowerCase();
+          const isNetwork =
+            code === 'unavailable' ||
+            code === 'deadline-exceeded' ||
+            msg.includes('offline') ||
+            msg.includes('network') ||
+            msg.includes('transport');
+
+          if (isNetwork) {
+            console.warn('Firestore недоступен для записи, данные в localStorage.', e.message);
+          } else {
+            console.error('saveCloudData:', e);
+            setStatus(`Ошибка сохранения: ${e.code || e.message}`, 'error');
+          }
         }
       };
 
@@ -692,7 +746,7 @@
         setStatus(msg);
       } catch (e) {
         console.error('refreshPrices:', e);
-        setStatus('Ошибка обновления: ' + e.message);
+        setStatus('Ошибка обновления: ' + e.message, 'error');
       } finally {
         refreshing = false;
         if (btn) btn.disabled = false;
@@ -892,7 +946,12 @@
     }
     function fmtPct(n) { return n == null ? '—' : (n >= 0 ? '+' : '') + n.toFixed(2) + '%'; }
     function fmtPctSimple(n) { return n == null ? '—' : n.toFixed(1) + '%'; }
-    function setStatus(t) { const el = document.getElementById('statusText'); if (el) el.textContent = t; }
+    function setStatus(t, cls) {
+      const el = document.getElementById('statusText');
+      if (!el) return;
+      el.textContent = t;
+      el.className = 'status' + (cls ? ' ' + cls : '');
+    }
     function guessType(name) {
       const n = (name || '').toLowerCase();
       if (n.includes('облиг') || n.includes('bond') || n.includes('линкер')) return 'bond';
