@@ -1,20 +1,33 @@
 import { WORKER_URL } from './config.js';
 
-// Для Мосбиржи Worker больше не используем из-за блокировок Cloudflare
+// Для MOEX используем публичные прокси с автоматическим переключением
 const viaAllOrigins = u => 'https://api.allorigins.win/raw?url=' + encodeURIComponent(u);
 const viaCodetabs = u => 'https://api.codetabs.com/v1/proxy?quest=' + encodeURIComponent(u);
-const viaWorker = u => WORKER_URL + encodeURIComponent(u); // Оставили для ЦБ
+const viaCorsX2u = u => 'https://cors.x2u.in/' + u;
+const viaThingProxy = u => 'https://thingproxy.freeboard.io/fetch/' + u;
+const viaCorsProxyDev = u => 'https://corsproxy.dev/?' + u; // бесплатный тариф: 100 запросов/день
+const viaCorsSh = u => 'https://cors.sh/' + u; // бесплатный тариф: 10 000 запросов/мес
+const viaCorsfix = u => 'https://corsfix.com/?' + u; // бесплатно для open-source
+
+// Для ЦБ оставляем ваш Worker как основной, плюс запасные
+const viaWorker = u => WORKER_URL + encodeURIComponent(u);
 
 export const MOEX_ROUTES = [
   { name: 'напрямую', build: u => u },
   { name: 'allorigins', build: viaAllOrigins },
   { name: 'codetabs', build: viaCodetabs },
+  { name: 'cors.x2u.in', build: viaCorsX2u },
+  { name: 'thingproxy', build: viaThingProxy },
+  { name: 'corsproxy.dev', build: viaCorsProxyDev },
+  { name: 'cors.sh', build: viaCorsSh },
+  { name: 'corsfix', build: viaCorsfix },
 ];
 
 export const CBR_ROUTES = [
   { name: 'Worker', build: viaWorker },
   { name: 'allorigins', build: viaAllOrigins },
   { name: 'codetabs', build: viaCodetabs },
+  { name: 'cors.x2u.in', build: viaCorsX2u },
 ];
 
 let lastGoodRoute = {};
@@ -25,7 +38,6 @@ export function resetRouteCache() {
   routeDown = {};
 }
 
-// Уменьшили таймаут до 8 секунд, чтобы быстрее переключаться на запасные прокси
 async function fetchWithTimeout(url, ms = 8000) {
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), ms);
