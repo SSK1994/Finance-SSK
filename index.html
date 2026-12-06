@@ -275,7 +275,6 @@
       getAuth, GoogleAuthProvider, signInWithPopup,
       onAuthStateChanged, signOut
     } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
-    // Импортируем initializeFirestore для обхода CORS
     import {
       initializeFirestore, doc, getDoc, setDoc
     } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
@@ -291,13 +290,12 @@
 
     const app = initializeApp(firebaseConfig);
     const auth = getAuth(app);
-    
-    // Принудительный Long Polling для Firestore
+
     const db = initializeFirestore(app, {
       experimentalForceLongPolling: true,
       useFetchStreams: false,
     });
-    
+
     const googleProvider = new GoogleAuthProvider();
 
     let state = {
@@ -313,11 +311,15 @@
     let saveTimeout = null;
 
     const CHART_COLORS = ['#5B8FF9', '#5AD8A6', '#F6BD16', '#E8684A', '#6DC8EC', '#9270CA', '#FF9D4D', '#269A99', '#FF99C3', '#74C0FC'];
+    const STORAGE_BACKUP_KEY = 'finance_state_backup';
 
     // ============ МАРШРУТЫ ЗАГРУЗКИ ============
     // Worker — ваш Cloudflare Worker (работает как прокси: ?url=<адрес>)
+    // Для MOEX заменяем https на http, чтобы обойти ошибку SSL-сертификата (526)
     const WORKER = 'https://finance-ssk.sergey-kochegarov94.workers.dev/?url=';
-    const viaWorker = u => WORKER + encodeURIComponent(u);
+    const viaWorker = u => WORKER + encodeURIComponent(
+      u.replace(/^https:\/\/iss\.moex\.com/, 'http://iss.moex.com')
+    );
     const viaAllOrigins = u => 'https://api.allorigins.win/raw?url=' + encodeURIComponent(u);
     const viaCorsProxy = u => 'https://corsproxy.io/?url=' + encodeURIComponent(u);
 
@@ -330,8 +332,8 @@
       { name: 'allorigins', build: viaAllOrigins },
       { name: 'corsproxy', build: viaCorsProxy },
     ];
-    const lastGoodRoute = {}; // какой маршрут сработал в прошлый раз — с него и начинаем
-    let routeDown = {};       // наборы маршрутов, которые в ЭТОМ обновлении целиком не ответили (нет сети) — повторно не мучаем
+    const lastGoodRoute = {};
+    let routeDown = {};
 
     async function fetchWithTimeout(url, ms = 10000) {
       const ctrl = new AbortController();
@@ -340,7 +342,6 @@
       finally { clearTimeout(timer); }
     }
 
-    // Перебирает маршруты; если ни один не сработал — бросает ошибку со ВСЕМИ причинами
     async function fetchViaRoutes(setName, routes, url, looksValid) {
       if (routeDown[setName]) throw new Error('нет связи ни по одному маршруту (см. выше)');
       const first = lastGoodRoute[setName] ?? 0;
@@ -361,7 +362,7 @@
           errors.push(`${route.name}: ${e.name === 'AbortError' ? 'таймаут' : (e.message || 'сеть/CORS')}`);
         }
       }
-      if (!gotResponse) routeDown[setName] = true; // ни одного HTTP-ответа — это сеть, а не «плохой тикер»
+      if (!gotResponse) routeDown[setName] = true;
       throw new Error(errors.join('; '));
     }
 
@@ -386,6 +387,7 @@
 
     window.handleLogout = async () => {
       if (saveTimeout) { clearTimeout(saveTimeout); saveTimeout = null; }
+      try { localStorage.removeItem(STORAGE_BACKUP_KEY); } catch (e) {}
       await signOut(auth);
     };
 
@@ -407,19 +409,46 @@
     // ============ ОБЛАЧНОЕ ХРАНЕНИЕ ============
     async function loadCloudData() {
       if (!currentUser) return;
+
+      // 1. Мгновенно показываем локальную копию — данные не пропадают при перезагрузке
+      try {
+        const raw = localStorage.getItem(STORAGE_BACKUP_KEY);
+        if (raw) {
+          const cached = JSON.parse(raw);
+          state = {
+            categories: cached.categories || [],
+            assets: cached.assets || [],
+            rates: cached.rates || { USD: null, CNY: null },
+            prevRates: cached.prevRates || { USD: null, CNY: null },
+            lastPrices: cached.lastPrices || {}
+          };
+          render();
+        }
+      } catch (e) { console.warn('localStorage load failed:', e); }
+
+      // 2. Синхронизация с Firestore
       setStatus('Загрузка данных...');
       try {
         const ref = doc(db, 'users', currentUser.uid);
         const snap = await getDoc(ref);
+
         if (snap.exists()) {
           const cloud = snap.data();
-          state = {
-            categories: cloud.categories || [],
-            assets: cloud.assets || [],
-            rates: cloud.rates || { USD: null, CNY: null },
-            prevRates: cloud.prevRates || { USD: null, CNY: null },
-            lastPrices: cloud.lastPrices || {}
-          };
+          if (cloud.categories?.length || cloud.assets?.length) {
+            // В Firestore есть данные — они приоритетнее локального кэша
+            state = {
+              categories: cloud.categories || [],
+              assets: cloud.assets || [],
+              rates: cloud.rates || { USD: null, CNY: null },
+              prevRates: cloud.prevRates || { USD: null, CNY: null },
+              lastPrices: cloud.lastPrices || {}
+            };
+          } else if (state.categories?.length || state.assets?.length) {
+            // В Firestore пусто, но локально данные есть — восстанавливаем в облако
+            await saveCloudData(true);
+          }
+        } else if (state.categories?.length || state.assets?.length) {
+          await saveCloudData(true);
         } else {
           state.categories = [
             { id: 'cat_stocks', name: 'Акции' },
@@ -427,31 +456,51 @@
             { id: 'cat_currency', name: 'Валюта' }
           ];
           state.assets = [];
-          await saveCloudData();
+          await saveCloudData(true);
         }
+
         render();
         setStatus('Данные загружены');
         refreshPrices();
       } catch (e) {
         console.error('loadCloudData:', e);
-        setStatus('Ошибка загрузки: ' + e.message);
+        setStatus('Ошибка синхронизации с Firebase (используются локальные данные)');
+        if (!state.categories?.length && !state.assets?.length) {
+          state.categories = [
+            { id: 'cat_stocks', name: 'Акции' },
+            { id: 'cat_bonds', name: 'Облигации' },
+            { id: 'cat_currency', name: 'Валюта' }
+          ];
+          state.assets = [];
+          render();
+        }
       }
     }
 
-    function saveCloudData() {
+    function saveCloudData(immediate = false) {
+      // Всегда мгновенно пишем в localStorage — защита от потери при перезагрузке
+      try { localStorage.setItem(STORAGE_BACKUP_KEY, JSON.stringify(state)); } catch (e) {}
+
       if (!currentUser) return;
-      if (saveTimeout) clearTimeout(saveTimeout);
-      saveTimeout = setTimeout(async () => {
-        saveTimeout = null;
+
+      const doSave = async () => {
         try {
           const ref = doc(db, 'users', currentUser.uid);
           await setDoc(ref, state, { merge: true });
           console.log('Сохранено в Firebase');
         } catch (e) {
           console.error('saveCloudData:', e);
-          setStatus('Ошибка сохранения: ' + e.message);
+          setStatus('Ошибка сохранения в Firebase: ' + e.message + ' (данные сохранены локально)');
         }
-      }, 400);
+      };
+
+      if (saveTimeout) clearTimeout(saveTimeout);
+      if (immediate) {
+        saveTimeout = null;
+        doSave();
+      } else {
+        saveTimeout = setTimeout(() => { saveTimeout = null; doSave(); }, 400);
+      }
     }
 
     // ============ MOEX ============
@@ -466,10 +515,8 @@
       const n = parseFloat(String(v).replace(',', '.'));
       return isFinite(n) ? n : null;
     };
-    // Цена из рыночных данных: последняя сделка → текущая → рыночная
     const livePrice = r => posNum(r?.LAST) ?? posNum(r?.LCURRENTPRICE) ?? posNum(r?.MARKETPRICE);
 
-    // Возвращает { <blockId>: [строки-объекты] } для запрошенных блоков ISS
     async function fetchMoex(url, blockIds) {
       const text = await fetchViaRoutes('moex', MOEX_ROUTES, url, t => t.includes('<data'));
       const xml = new DOMParser().parseFromString(text, 'text/xml');
@@ -485,7 +532,6 @@
       return out;
     }
 
-    // ---- Акции и фонды: одна выгрузка на площадку (TQBR, затем TQTF для фондов) ----
     async function fetchAllStockPrices(tickers) {
       const prices = {}, errors = [];
       for (const board of ['TQBR', 'TQTF']) {
@@ -504,7 +550,6 @@
           if (live != null) {
             prices[t] = { price: live, changePct: anyNum(m.LASTCHANGEPRCNT), source: board };
           } else {
-            // торги закрыты / сделок ещё не было — берём цену закрытия предыдущего дня
             const prev = posNum(s.PREVPRICE);
             if (prev != null) prices[t] = { price: prev, changePct: null, source: board + ' (закрытие)' };
           }
@@ -513,7 +558,6 @@
       return { prices, errors };
     }
 
-    // ---- Облигации: запрос по одной бумаге, без привязки к конкретной площадке ----
     async function fetchBondData(ticker, bondType) {
       const url = `https://iss.moex.com/iss/engines/stock/markets/bonds/securities/${encodeURIComponent(ticker)}.xml?iss.meta=off&iss.only=securities,marketdata`;
       const { securities, marketdata } = await fetchMoex(url, ['securities', 'marketdata']);
@@ -576,11 +620,9 @@
       const problems = [];
       const summary = [];
       try {
-        // --- курсы ЦБ ---
         setStatus('Загрузка курсов ЦБ...');
         try {
           const nr = await fetchCbrRates();
-          // «вчерашний» курс обновляем только когда ЦБ выставил новую дату
           if (state.rates.date !== nr.date && state.rates.USD != null) {
             state.prevRates = { USD: state.rates.USD, CNY: state.rates.CNY ?? null };
           }
@@ -591,7 +633,6 @@
           };
         } catch (e) { problems.push('Курсы ЦБ: ' + e.message); }
 
-        // --- акции ---
         const stockAssets = state.assets.filter(a => a.type === 'stock' && a.ticker);
         if (stockAssets.length > 0) {
           const tickers = [...new Set(stockAssets.map(a => a.ticker))];
@@ -608,7 +649,6 @@
           summary.push(`акции ${ok}/${stockAssets.length}`);
         }
 
-        // --- облигации ---
         const bondAssets = state.assets.filter(a => a.type === 'bond' && a.ticker);
         if (bondAssets.length > 0) {
           setStatus(`Загрузка облигаций (${bondAssets.length})...`);
@@ -628,7 +668,6 @@
               rate = state.rates[bondCur];
               if (rate == null) { problems.push(`${asset.ticker}: нет курса ${bondCur}`); continue; }
             }
-            // НКД идёт в валюте облигации, поэтому в рубли переводится вместе с ценой
             const fullPriceRub = (d.price * fv / 100 + accrued) * rate;
             let changePct = null;
             if (!d.priceIsPrev && d.prevPrice) changePct = (d.price - d.prevPrice) / d.prevPrice * 100;
@@ -646,9 +685,6 @@
         const time = new Date().toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
         let msg = (problems.length ? 'Обновлено с ошибками' : 'Обновлено') + ` в ${time}`;
         if (summary.length) msg += ' · ' + summary.join(' · ');
-        if (problems.some(p => /^(Акции|Облигация)/.test(p) && p.includes('Failed to fetch'))) {
-          problems.push('Похоже, браузер не доверяет сертификату Мосбиржи: нужно установить корневые сертификаты (moex.com/crt)');
-        }
         if (problems.length) {
           msg += '\n' + problems.join('\n') + '\n(для проблемных позиций показаны последние сохранённые цены)';
           console.warn('refreshPrices:', problems);
@@ -669,7 +705,7 @@
       const p = state.lastPrices[asset.id];
       if (!p) return null;
       if (asset.type === 'bond') return p.fullPriceRub ?? null;
-      
+
       if (p.price == null) return null;
       let priceRub = p.price;
       if (asset.currency !== 'RUB') {
@@ -874,7 +910,7 @@
       const name = document.getElementById('categoryNameInput').value.trim();
       if (!name) return alert('Введите название');
       state.categories.push({ id: uid(), name });
-      saveCloudData();
+      saveCloudData(true);
       closeCategoryModal();
       render();
     };
@@ -957,7 +993,7 @@
         const idx = state.assets.findIndex(a => a.id === editingAssetId);
         if (idx !== -1) state.assets[idx] = newAsset;
       } else state.assets.push(newAsset);
-      saveCloudData();
+      saveCloudData(true);
       closeAssetModal();
       render();
       refreshPrices();
@@ -967,7 +1003,7 @@
       if (!confirm('Удалить актив?')) return;
       state.assets = state.assets.filter(a => a.id !== assetId);
       delete state.lastPrices[assetId];
-      saveCloudData();
+      saveCloudData(true);
       render();
     };
 
@@ -984,6 +1020,16 @@
       URL.revokeObjectURL(url);
       setStatus('Резервная копия скачана');
     };
+
+    // ============ СОХРАНЕНИЕ ПРИ ЗАКРЫТИИ ВКЛАДКИ ============
+    function flushLocalBackup() {
+      try { localStorage.setItem(STORAGE_BACKUP_KEY, JSON.stringify(state)); } catch (e) {}
+    }
+    window.addEventListener('beforeunload', flushLocalBackup);
+    window.addEventListener('pagehide', flushLocalBackup);
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'hidden') flushLocalBackup();
+    });
 
     // ============ ИНИЦИАЛИЗАЦИЯ ============
     document.getElementById('refreshBtn').addEventListener('click', refreshPrices);
