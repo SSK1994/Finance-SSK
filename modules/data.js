@@ -1,13 +1,15 @@
 import { WORKER_URL } from './config.js';
 
+// Добавляем уникальный штамп времени, чтобы Хром не брал данные из кэша
 const viaWorker = u => WORKER_URL + encodeURIComponent(
   u.replace(/^https:\/\/iss\.moex\.com/, 'http://iss.moex.com')
-);
+) + '&t=' + Date.now();
+
 const viaAllOrigins = u => 'https://api.allorigins.win/raw?url=' + encodeURIComponent(u);
 const viaCorsProxy = u => 'https://corsproxy.io/?url=' + encodeURIComponent(u);
 
 export const MOEX_ROUTES = [
-  { name: 'напрямую', build: u => u },
+  { name: 'напрямую', build: u => u + (u.includes('?') ? '&' : '?') + 't=' + Date.now() },
   { name: 'Worker', build: viaWorker },
 ];
 
