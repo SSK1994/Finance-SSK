@@ -9,7 +9,7 @@ import {
 } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
 
 import { FIREBASE_CONFIG } from './config.js';
-import { state, session, normalizeCategories, ensureInitialCategories, saveLocalBackup, loadLocalBackup, clearLocalBackup } from './state.js';
+import { state, session, ensureInitialCategories, saveLocalBackup, loadLocalBackup, clearLocalBackup } from './state.js';
 import { render, setStatus } from './render.js';
 import { refreshPrices } from './moex.js';
 
@@ -53,6 +53,8 @@ export async function handleLogout() {
   await signOut(auth);
 }
 
+let saveTimeout = null;
+
 export async function saveCloudData(immediate = false) {
   saveLocalBackup();
   if (!session.currentUser || !db) return;
@@ -78,12 +80,13 @@ export async function saveCloudData(immediate = false) {
   else { saveTimeout = setTimeout(() => { saveTimeout = null; doSave(); }, 400); }
 }
 
-let saveTimeout = null;
-
 export async function loadCloudData() {
   if (!session.currentUser) return;
 
-  if (loadLocalBackup()) { normalizeCategories(); render(); }
+  if (loadLocalBackup()) { 
+    ensureInitialCategories(); 
+    render(); 
+  }
 
   if (!db) {
     ensureInitialCategories();
@@ -105,7 +108,9 @@ export async function loadCloudData() {
         state.rates = cloud.rates || { USD: null, CNY: null };
         state.prevRates = cloud.prevRates || { USD: null, CNY: null };
         state.lastPrices = cloud.lastPrices || {};
-        normalizeCategories();
+        
+        ensureInitialCategories(); 
+        await saveCloudData(true); // Сохраняем, если добавились недостающие
       } else if (state.categories?.length || state.assets?.length) {
         await saveCloudData(true);
       } else {
