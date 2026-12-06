@@ -36,7 +36,14 @@ export function render() {
   document.getElementById('ratesInfo').innerHTML =
     `USD: ${state.rates.USD ? state.rates.USD.toFixed(2) + ' ₽' : '—'} &nbsp;|&nbsp; CNY: ${state.rates.CNY ? state.rates.CNY.toFixed(2) + ' ₽' : '—'}`;
 
-  state.categories.forEach(cat => {
+  // Сортируем категории по убыванию суммы
+  const sortedCategories = [...state.categories].sort((a, b) => {
+    const sumA = state.assets.filter(x => x.categoryId === a.id).reduce((s, x) => s + getAssetValue(x), 0);
+    const sumB = state.assets.filter(x => x.categoryId === b.id).reduce((s, x) => s + getAssetValue(x), 0);
+    return sumB - sumA;
+  });
+
+  sortedCategories.forEach(cat => {
     // Сортировка по убыванию суммы внутри класса
     const catAssets = state.assets
       .filter(a => a.categoryId === cat.id)
@@ -143,10 +150,7 @@ export function renderPieChart() {
     return;
   }
   const total = items.reduce((s, x) => s + x.value, 0);
-
-  // Размер диаграммы увеличен с 190 → 280
   const size = 280, cx = size / 2, cy = size / 2, radius = 116, inner = 68;
-
   let startAngle = -Math.PI / 2, paths = '';
   items.forEach((item, i) => {
     const angle = (item.value / total) * Math.PI * 2;
