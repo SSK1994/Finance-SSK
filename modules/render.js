@@ -37,7 +37,11 @@ export function render() {
     `USD: ${state.rates.USD ? state.rates.USD.toFixed(2) + ' ₽' : '—'} &nbsp;|&nbsp; CNY: ${state.rates.CNY ? state.rates.CNY.toFixed(2) + ' ₽' : '—'}`;
 
   state.categories.forEach(cat => {
-    const catAssets = state.assets.filter(a => a.categoryId === cat.id);
+    // Сортировка по убыванию суммы внутри класса
+    const catAssets = state.assets
+      .filter(a => a.categoryId === cat.id)
+      .sort((a, b) => getAssetValue(b) - getAssetValue(a));
+
     let catTotal = 0;
     catAssets.forEach(a => { catTotal += getAssetValue(a); });
     const isOpen = (cat.id === session.activeCategoryId);
@@ -125,20 +129,24 @@ export function renderPieChart() {
     title = cat ? cat.name : 'Класс';
     items = state.assets.filter(a => a.categoryId === session.activeCategoryId)
       .map(a => ({ name: a.name || a.ticker || '—', value: getAssetValue(a) }))
-      .filter(x => x.value > 0);
+      .filter(x => x.value > 0)
+      .sort((a, b) => b.value - a.value);
   } else {
     title = 'Все классы';
     items = state.categories.map(cat => {
       const sum = state.assets.filter(a => a.categoryId === cat.id).reduce((s, a) => s + getAssetValue(a), 0);
       return { name: cat.name, value: sum };
-    }).filter(x => x.value > 0);
+    }).filter(x => x.value > 0).sort((a, b) => b.value - a.value);
   }
   if (items.length === 0) {
     box.innerHTML = `<div class="pie-chart-title">Распределение: <b>${title}</b></div><div class="empty-chart">Нет данных</div>`;
     return;
   }
   const total = items.reduce((s, x) => s + x.value, 0);
-  const size = 190, cx = size / 2, cy = size / 2, radius = 78, inner = 46;
+
+  // Размер диаграммы увеличен с 190 → 280
+  const size = 280, cx = size / 2, cy = size / 2, radius = 116, inner = 68;
+
   let startAngle = -Math.PI / 2, paths = '';
   items.forEach((item, i) => {
     const angle = (item.value / total) * Math.PI * 2;

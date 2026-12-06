@@ -1,4 +1,4 @@
-import { state } from './state.js';
+import { state, session } from './state.js';
 import { render, setStatus } from './render.js';
 import { fetchViaRoutes, resetRouteCache, MOEX_ROUTES, CBR_ROUTES } from './data.js';
 import { saveCloudData } from './firebase.js';
@@ -99,7 +99,7 @@ async function fetchCbrRates() {
 
 let refreshing = false;
 export async function refreshPrices() {
-  if (!session_current_user() || refreshing) return;
+  if (!session.currentUser || refreshing) return;
   refreshing = true;
   resetRouteCache();
   const btn = document.getElementById('refreshBtn');
@@ -107,25 +107,20 @@ export async function refreshPrices() {
   const problems = [];
   const summary = [];
   try {
-    setStatus('Загрузка курсов ЦБ...');
-    try {
-      const nr = await fetchCbrRates();
-      if (state.rates.date !== nr.date && state.rates.USD != null) {
-        state.prevRates = { USD: state.rates.USD, CNY: state.rates.CNY ?? null };
-      }
-      state.rates = { USD: nr.USD ?? state.rates.USD ?? null, CNY: nr.CNY ?? state.rates.CNY ?? null, date: nr.date };
-    } catch (e) { problems.push('Курсы ЦБ: ' + e.message); }
+    // ============ ФАЗА 1: КОТИРОВКИ MOEX ============
 
+    // Рубли (тикер "1" в Акциях и Кэше)
     state.assets.forEach(a => {
       if ((a.type === 'stock' || a.type === 'cash') && a.ticker === '1') {
         state.lastPrices[a.id] = { price: 1, changePct: null, source: 'рубль', ts: Date.now() };
       }
     });
 
+    // Акции и Кэш
     const stockAssets = state.assets.filter(a => (a.type === 'stock' || a.type === 'cash') && a.ticker && a.ticker !== '1');
     if (stockAssets.length > 0) {
       const tickers = [...new Set(stockAssets.map(a => a.ticker))];
-      setStatus(`Загрузка акций (${tickers.length})...`);
+      setStatus(`Загрузка котировок акций (${tickers.length})...`);
       const { prices, errors } = await fetchAllStockPrices(tickers);
       errors.forEach(e => problems.push('Акции, ' + e));
       let ok = 0;
@@ -138,41 +133,61 @@ export async function refreshPrices() {
       summary.push(`акции ${ok}/${stockAssets.length}`);
     }
 
+    // Облигации — сначала собираем сырые данные, пересчёт в рубли будет после курсов ЦБ
     const bondAssets = state.assets.filter(a => (a.type === 'bond' || a.type === 'linker' || a.type === 'currency_bond') && a.ticker);
+    const bondRaw = {};
     if (bondAssets.length > 0) {
-      setStatus(`Загрузка облигаций (${bondAssets.length})...`);
-      let ok = 0;
+      setStatus(`Загрузка котировок облигаций (${bondAssets.length})...`);
       for (const asset of bondAssets) {
         try {
-          const d = await fetchBondData(asset.ticker, asset.type);
-          let fv;
-          if (asset.type === 'bond') fv = 1000;
-          else if (asset.type === 'linker') fv = d.faceValue ?? 1000;
-          else fv = asset.faceValue ?? d.faceValue ?? 1000;
-
-          let rate = 1;
-          if (asset.type === 'currency_bond') {
-            const cur = asset.bondCurrency || 'USD';
-            rate = state.rates[cur];
-            if (rate == null) { problems.push(`${asset.ticker}: нет курса ${cur}`); continue; }
-          }
-
-          const accrued = d.accruedInt ?? 0;
-          const fullPriceRub = (d.price * fv / 100) * rate + accrued;
-
-          let changePct = null;
-          if (!d.priceIsPrev && d.prevPrice) changePct = (d.price - d.prevPrice) / d.prevPrice * 100;
-
-          state.lastPrices[asset.id] = {
-            price: d.price, prevPriceInPct: d.prevPrice ?? null,
-            faceValue: fv, accruedInt: accrued, fullPriceRub, changePct,
-            source: d.board + (d.priceIsPrev ? ' (закрытие)' : ''), ts: Date.now()
-          };
-          ok++;
+          bondRaw[asset.id] = await fetchBondData(asset.ticker, asset.type);
         } catch (e) {
           problems.push(`${asset.ticker}: ${e.message}`);
         }
         await sleep(150);
+      }
+    }
+
+    // ============ ФАЗА 2: КУРСЫ ЦБ ============
+    setStatus('Загрузка курсов ЦБ...');
+    try {
+      const nr = await fetchCbrRates();
+      if (state.rates.date !== nr.date && state.rates.USD != null) {
+        state.prevRates = { USD: state.rates.USD, CNY: state.rates.CNY ?? null };
+      }
+      state.rates = { USD: nr.USD ?? state.rates.USD ?? null, CNY: nr.CNY ?? state.rates.CNY ?? null, date: nr.date };
+    } catch (e) { problems.push('Курсы ЦБ: ' + e.message); }
+
+    // ============ ФАЗА 3: РАСЧЁТ ОБЛИГАЦИЙ С УЧЁТОМ КУРСОВ ============
+    if (bondAssets.length > 0) {
+      let ok = 0;
+      for (const asset of bondAssets) {
+        const d = bondRaw[asset.id];
+        if (!d) continue;
+        let fv;
+        if (asset.type === 'bond') fv = 1000;
+        else if (asset.type === 'linker') fv = d.faceValue ?? 1000;
+        else fv = asset.faceValue ?? d.faceValue ?? 1000;
+
+        let rate = 1;
+        if (asset.type === 'currency_bond') {
+          const cur = asset.bondCurrency || 'USD';
+          rate = state.rates[cur];
+          if (rate == null) { problems.push(`${asset.ticker}: нет курса ${cur}`); continue; }
+        }
+
+        const accrued = d.accruedInt ?? 0;
+        const fullPriceRub = (d.price * fv / 100) * rate + accrued;
+
+        let changePct = null;
+        if (!d.priceIsPrev && d.prevPrice) changePct = (d.price - d.prevPrice) / d.prevPrice * 100;
+
+        state.lastPrices[asset.id] = {
+          price: d.price, prevPriceInPct: d.prevPrice ?? null,
+          faceValue: fv, accruedInt: accrued, fullPriceRub, changePct,
+          source: d.board + (d.priceIsPrev ? ' (закрытие)' : ''), ts: Date.now()
+        };
+        ok++;
       }
       summary.push(`облигации ${ok}/${bondAssets.length}`);
     }
@@ -198,7 +213,3 @@ export async function refreshPrices() {
     if (btn) btn.disabled = false;
   }
 }
-
-// Вспомогательная функция, чтобы избежать циклического импорта session
-import { session } from './state.js';
-function session_current_user() { return session.currentUser; }
