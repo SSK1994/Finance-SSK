@@ -1,6 +1,6 @@
 import { state, session } from './state.js';
 import { render, setStatus } from './render.js';
-import { fetchViaRoutes, fetchJSONP, resetRouteCache, CBR_ROUTES } from './data.js';
+import { fetchViaRoutes } from './data.js';
 import { saveCloudData } from './firebase.js';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -16,27 +16,16 @@ const anyNum = v => {
 };
 const livePrice = r => posNum(r?.LAST) ?? posNum(r?.LCURRENTPRICE) ?? posNum(r?.MARKETPRICE);
 
-// Парсер JSON от Мосбиржи
-async function fetchMoexJson(url) {
-  const data = await fetchJSONP(url);
+async function fetchMoex(url, blockIds) {
+  const text = await fetchViaRoutes('moex', [], url, t => t.includes('<data'));
+  const xml = new DOMParser().parseFromString(text, 'text/xml');
+  if (xml.querySelector('parsererror')) throw new Error('ошибка разбора XML');
   const out = {};
-  // В JSON-ответе Мосбиржи данные лежат в массиве data
-  if (data && data.length >= 2) {
-    data.forEach(block => {
-      if (block && typeof block === 'object') {
-        const blockName = Object.keys(block)[0];
-        if (blockName === 'securities' || blockName === 'marketdata') {
-          const root = block[blockName];
-          if (root && root.data) {
-            const cols = root.columns;
-            out[blockName] = root.data.map(row => {
-              const obj = {};
-              cols.forEach((c, i) => obj[c] = row[i]);
-              return obj;
-            });
-          }
-        }
-      }
+  for (const id of blockIds) {
+    out[id] = [...xml.querySelectorAll(`data[id="${id}"] rows row`)].map(row => {
+      const o = {};
+      for (const a of row.attributes) o[a.name] = a.value;
+      return o;
     });
   }
   return out;
@@ -44,16 +33,14 @@ async function fetchMoexJson(url) {
 
 async function fetchAllStockPrices(tickers) {
   const prices = {}, errors = [];
-  
   for (const ticker of tickers) {
     let success = false;
     
     const urlTqbr = `https://iss.moex.com/iss/engines/stock/markets/shares/boards/TQBR/securities/${ticker}.xml?iss.meta=off&iss.only=securities,marketdata&securities.columns=SECID,PREVPRICE&marketdata.columns=SECID,LAST,MARKETPRICE,LASTCHANGEPRCNT`;
     try {
-      const data = await fetchMoexJson(urlTqbr);
-      const sec = data.securities?.[0] || {};
-      const md = data.marketdata?.[0] || {};
-      
+      const data = await fetchMoex(urlTqbr, ['securities', 'marketdata']);
+      const sec = data.securities[0] || {};
+      const md = data.marketdata[0] || {};
       const live = posNum(md.LAST) ?? posNum(md.MARKETPRICE);
       if (live != null) {
         prices[ticker] = { price: live, changePct: anyNum(md.LASTCHANGEPRCNT), source: 'TQBR' };
@@ -70,10 +57,9 @@ async function fetchAllStockPrices(tickers) {
     if (!success) {
       const urlTqtf = `https://iss.moex.com/iss/engines/stock/markets/shares/boards/TQTF/securities/${ticker}.xml?iss.meta=off&iss.only=securities,marketdata&securities.columns=SECID,PREVPRICE&marketdata.columns=SECID,LAST,MARKETPRICE,LASTCHANGEPRCNT`;
       try {
-        const data = await fetchMoexJson(urlTqtf);
-        const sec = data.securities?.[0] || {};
-        const md = data.marketdata?.[0] || {};
-        
+        const data = await fetchMoex(urlTqtf, ['securities', 'marketdata']);
+        const sec = data.securities[0] || {};
+        const md = data.marketdata[0] || {};
         const live = posNum(md.LAST) ?? posNum(md.MARKETPRICE);
         if (live != null) {
           prices[ticker] = { price: live, changePct: anyNum(md.LASTCHANGEPRCNT), source: 'TQTF' };
@@ -87,16 +73,14 @@ async function fetchAllStockPrices(tickers) {
         errors.push(`${ticker}: ${e.message}`);
       }
     }
-    
-    await sleep(250); 
+    await sleep(150); 
   }
-  
   return { prices, errors };
 }
 
 async function fetchBondData(ticker, type) {
   const url = `https://iss.moex.com/iss/engines/stock/markets/bonds/securities/${encodeURIComponent(ticker)}.xml?iss.meta=off&iss.only=securities,marketdata`;
-  const data = await fetchMoexJson(url);
+  const data = await fetchMoex(url, ['securities', 'marketdata']);
   const securities = data.securities || [];
   const marketdata = data.marketdata || [];
   
@@ -121,7 +105,7 @@ async function fetchBondData(ticker, type) {
 }
 
 async function fetchCbrRates() {
-  const text = await fetchViaRoutes('cbr', CBR_ROUTES, 'https://www.cbr.ru/scripts/XML_daily.asp', t => t.includes('<ValCurs'));
+  const text = await fetchViaRoutes('cbr', [], 'https://www.cbr.ru/scripts/XML_daily.asp', t => t.includes('<ValCurs'));
   const xml = new DOMParser().parseFromString(text, 'text/xml');
   if (xml.querySelector('parsererror')) throw new Error('ошибка разбора XML');
   const rates = { USD: null, CNY: null, date: xml.documentElement.getAttribute('Date') };
@@ -175,7 +159,7 @@ export async function refreshPrices() {
         } catch (e) {
           problems.push(`${asset.ticker}: ${e.message}`);
         }
-        await sleep(250);
+        await sleep(150);
       }
     }
 
