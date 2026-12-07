@@ -36,14 +36,16 @@ async function fetchAllStockPrices(tickers) {
   for (const ticker of tickers) {
     let success = false;
     
-    const urlTqbr = `https://iss.moex.com/iss/engines/stock/markets/shares/boards/TQBR/securities/${ticker}.xml?iss.meta=off&iss.only=securities,marketdata&securities.columns=SECID,PREVPRICE&marketdata.columns=SECID,LAST,MARKETPRICE,LASTCHANGEPRCNT`;
+    // ИСПРАВЛЕНИЕ: Запрашиваем LASTTOPREVPRICE вместо LASTCHANGEPRCNT
+    const urlTqbr = `https://iss.moex.com/iss/engines/stock/markets/shares/boards/TQBR/securities/${ticker}.xml?iss.meta=off&iss.only=securities,marketdata&securities.columns=SECID,PREVPRICE&marketdata.columns=SECID,LAST,MARKETPRICE,LASTTOPREVPRICE`;
     try {
       const data = await fetchMoex(urlTqbr, ['securities', 'marketdata']);
       const sec = data.securities[0] || {};
       const md = data.marketdata[0] || {};
       const live = posNum(md.LAST) ?? posNum(md.MARKETPRICE);
       if (live != null) {
-        prices[ticker] = { price: live, changePct: anyNum(md.LASTCHANGEPRCNT), source: 'TQBR' };
+        // ИСПРАВЛЕНИЕ: Берем значение из LASTTOPREVPRICE
+        prices[ticker] = { price: live, changePct: anyNum(md.LASTTOPREVPRICE), source: 'TQBR' };
         success = true;
       } else {
         const prev = posNum(sec.PREVPRICE);
@@ -55,14 +57,16 @@ async function fetchAllStockPrices(tickers) {
     } catch (e) {}
 
     if (!success) {
-      const urlTqtf = `https://iss.moex.com/iss/engines/stock/markets/shares/boards/TQTF/securities/${ticker}.xml?iss.meta=off&iss.only=securities,marketdata&securities.columns=SECID,PREVPRICE&marketdata.columns=SECID,LAST,MARKETPRICE,LASTCHANGEPRCNT`;
+      // ИСПРАВЛЕНИЕ: Запрашиваем LASTTOPREVPRICE для TQTF
+      const urlTqtf = `https://iss.moex.com/iss/engines/stock/markets/shares/boards/TQTF/securities/${ticker}.xml?iss.meta=off&iss.only=securities,marketdata&securities.columns=SECID,PREVPRICE&marketdata.columns=SECID,LAST,MARKETPRICE,LASTTOPREVPRICE`;
       try {
         const data = await fetchMoex(urlTqtf, ['securities', 'marketdata']);
         const sec = data.securities[0] || {};
         const md = data.marketdata[0] || {};
         const live = posNum(md.LAST) ?? posNum(md.MARKETPRICE);
         if (live != null) {
-          prices[ticker] = { price: live, changePct: anyNum(md.LASTCHANGEPRCNT), source: 'TQTF' };
+          // ИСПРАВЛЕНИЕ: Берем значение из LASTTOPREVPRICE
+          prices[ticker] = { price: live, changePct: anyNum(md.LASTTOPREVPRICE), source: 'TQTF' };
         } else {
           const prev = posNum(sec.PREVPRICE);
           if (prev != null) {
@@ -104,7 +108,7 @@ async function fetchBondData(ticker, type) {
   };
 }
 
-// НОВАЯ ФУНКЦИЯ: Запрашиваем курсы с быстрого JSON-зеркала (без CORS и без прокси)
+// Запрашиваем курсы с быстрого JSON-зеркала (без CORS и без прокси)
 async function fetchCbrRates() {
   const resp = await fetch('https://www.cbr-xml-daily.ru/daily_json.js', { cache: 'no-store' });
   if (!resp.ok) throw new Error('HTTP ' + resp.status);
