@@ -5,8 +5,6 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>Мои активы</title>
   <meta name="theme-color" content="#1a1a2e">
-  <link rel="manifest" href="manifest.json">
-  <link rel="apple-touch-icon" href="favicon.svg">
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
   <link rel="stylesheet" href="styles.css">
 </head>
@@ -29,7 +27,10 @@
 
   <div id="appScreen" class="hidden">
     <div class="topbar">
-      <h1>📊 Мои активы</h1>
+      <h1>
+        <img src="favicon.svg" style="height: 32px; width: 32px; vertical-align: middle; margin-right: 8px; border-radius: 50%;">
+        Мои активы
+      </h1>
       <div class="topbar-right">
         <span id="userEmail" class="topbar-user"></span>
         <button class="btn-icon" onclick="handleLogout()" title="Выйти" style="color:#f44336;border-color:#f44336;">🚪</button>
@@ -42,15 +43,16 @@
       <div class="summary-label" style="margin-top:14px;">Изменение за день</div>
       <div class="change" id="dailyChange">—</div>
       <div class="rates" id="ratesInfo"></div>
+      
+      <!-- Строка статуса перенесена сюда -->
+      <div class="status" id="statusText">Данные загружаются...</div>
     </div>
 
     <div class="pie-chart-box" id="pieChartContainer"></div>
 
     <div id="categoriesContainer"></div>
 
-    <div class="status" id="statusText">Данные загружаются...</div>
-
-    <button class="btn btn-refresh" id="refreshBtn">🔄 Обновить цены</button>
+    <!-- Кнопка обновления цен убрана -->
   </div>
 
   <div class="modal-overlay" id="categoryModal">
