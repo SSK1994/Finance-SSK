@@ -28,11 +28,19 @@ export function render() {
   if (!container) return;
   container.innerHTML = '';
 
-  const { total, dailyChange } = calculateTotals();
-  document.getElementById('totalValue').textContent = fmtRub(total);
-  const changeEl = document.getElementById('dailyChange');
-  changeEl.textContent = (dailyChange >= 0 ? '▲ +' : '▼ ') + fmtRub(Math.abs(dailyChange));
-  changeEl.className = 'change ' + (dailyChange >= 0 ? 'positive' : 'negative');
+  // НОВАЯ ЛОГИКА: Если цены в процессе загрузки, скрываем промежуточную сумму
+  if (state.isUpdatingPrices && state.isLoaded) {
+    document.getElementById('totalValue').textContent = 'Загрузка...';
+    document.getElementById('dailyChange').textContent = '...';
+    document.getElementById('dailyChange').className = 'change';
+  } else {
+    const { total, dailyChange } = calculateTotals();
+    document.getElementById('totalValue').textContent = fmtRub(total);
+    const changeEl = document.getElementById('dailyChange');
+    changeEl.textContent = (dailyChange >= 0 ? '▲ +' : '▼ ') + fmtRub(Math.abs(dailyChange));
+    changeEl.className = 'change ' + (dailyChange >= 0 ? 'positive' : 'negative');
+  }
+
   document.getElementById('ratesInfo').innerHTML =
     `USD: ${state.rates.USD ? state.rates.USD.toFixed(2) + ' ₽' : '—'} &nbsp;|&nbsp; CNY: ${state.rates.CNY ? state.rates.CNY.toFixed(2) + ' ₽' : '—'}`;
 
