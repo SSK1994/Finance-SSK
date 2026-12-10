@@ -10,12 +10,11 @@
 </head>
 <body>
 
-  <!-- Экран загрузки (висит до ответа Firebase) -->
+  <!-- Экран загрузки (теперь перекрывает весь экран) -->
   <div id="loadingScreen">
     <img src="favicon.svg" alt="Загрузка" style="width: 48px; height: 48px; border-radius: 50%; animation: pulse 1.5s infinite;">
   </div>
 
-  <!-- Экран входа (по умолчанию скрыт) -->
   <div id="authScreen" class="hidden">
     <img src="favicon.svg" alt="Logo" class="auth-logo">
     <h2>Мои активы</h2>
@@ -32,7 +31,6 @@
     <div id="authError"></div>
   </div>
 
-  <!-- Основное приложение (по умолчанию скрыто) -->
   <div id="appScreen" class="hidden">
     <div class="topbar">
       <h1>
@@ -41,7 +39,7 @@
       </h1>
       <div class="topbar-right">
         <span id="userEmail" class="topbar-user"></span>
-        <button class="btn-icon" onclick="handleLogout()" title="Выйти" style="color:#f44336;border-color:#f44336;">🚪</button>
+        <button class="btn-icon" onclick="handleLogout()" title="Выйти" style="color:#f44336;border-color:#f44336; font-size:12px; padding: 4px 8px;">Выйти</button>
       </div>
     </div>
 
@@ -51,8 +49,6 @@
       <div class="summary-label" style="margin-top:14px;">Изменение за день</div>
       <div class="change" id="dailyChange">—</div>
       <div class="rates" id="ratesInfo"></div>
-      
-      <!-- Строка статуса перенесена сюда -->
       <div class="status" id="statusText">Данные загружаются...</div>
     </div>
 
