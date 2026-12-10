@@ -13,7 +13,8 @@ export const state = {
   rates: { USD: null, CNY: null },
   prevRates: { USD: null, CNY: null },
   lastPrices: {},
-  isLoaded: false // <--- ЗАЩИТА
+  isLoaded: false,
+  isUpdatingPrices: true // <--- НОВЫЙ ФЛАГ ЗАГРУЗКИ ЦЕН
 };
 
 export const session = { activeCategoryId: null, currentUser: null };
