@@ -28,7 +28,7 @@ export function render() {
   if (!container) return;
   container.innerHTML = '';
 
-  // НОВАЯ ЛОГИКА: Если цены в процессе загрузки, скрываем промежуточную сумму
+  // Пока грузятся цены, пишем «Загрузка...», а не промежуточную сумму
   if (state.isUpdatingPrices && state.isLoaded) {
     document.getElementById('totalValue').textContent = 'Загрузка...';
     document.getElementById('dailyChange').textContent = '...';
@@ -120,8 +120,16 @@ export function toggleCategory(catId) {
 export function renderPieChart() {
   const box = document.getElementById('pieChartContainer');
   if (!box) return;
-  box.innerHTML = '';
   
+  // СКРЫВАЕМ ДИАГРАММУ, ПОКА ЦЕНЫ НЕ ЗАГРУЖЕНЫ
+  if (state.isUpdatingPrices && state.isLoaded) {
+    box.classList.add('hidden');
+    return;
+  } else {
+    box.classList.remove('hidden');
+  }
+
+  box.innerHTML = '';
   let items = [], title = '';
 
   if (session.activeCategoryId) {
