@@ -10,12 +10,10 @@ import {
 import { FIREBASE_CONFIG } from './config.js';
 import { state, session, ensureInitialCategories } from './state.js';
 import { render, setStatus } from './render.js';
-import { refreshPrices } from './moex.js';
 
 export const app = initializeApp(FIREBASE_CONFIG);
 export const auth = getAuth(app);
 
-// Убрали persistentLocalCache. Только сеть!
 export let db = null;
 try {
   db = initializeFirestore(app, {
@@ -54,17 +52,25 @@ let saveTimeout = null;
 export async function saveCloudData(immediate = false) {
   if (!session.currentUser || !db) return;
 
-  // ПРЕДОХРАНИТЕЛЬ: Если мы не смогли загрузить данные из облака, мы НЕ ИМЕЕМ ПРАВА их сохранять!
   if (!state.isLoaded) {
-    if (immediate) alert('Ошибка: Нет связи с облаком. Ваши изменения не сохранены. Включите VPN или проверьте интернет.');
+    if (immediate) alert('Ошибка: Нет связи с облаком. Ваши изменения не сохранены. Включите VPN.');
     return; 
   }
 
   const doSave = async () => {
     try {
       const ref = doc(db, 'users', session.currentUser.uid);
-      await setDoc(ref, state, { merge: true });
-      console.log('Сохранено в Firebase');
+      
+      // ПУНКТ 2: Исключаем цены (lastPrices) из сохранения в облако
+      const dataToSave = { 
+        categories: state.categories,
+        assets: state.assets,
+        rates: state.rates,
+        prevRates: state.prevRates
+      };
+      
+      await setDoc(ref, dataToSave, { merge: true });
+      console.log('Сохранено в Firebase (без котировок)');
     } catch (e) {
       const code = (e.code || '').toString().toLowerCase();
       if (code !== 'unavailable') {
@@ -87,13 +93,13 @@ export async function loadCloudData() {
     ensureInitialCategories();
     render();
     setStatus('Ошибка: Нет соединения с Firebase.', 'error');
+    window.dispatchEvent(new Event('financeDataLoaded')); 
     return;
   }
 
   setStatus('Загрузка данных из облака...');
   try {
     const ref = doc(db, 'users', session.currentUser.uid);
-    // Строго запрашиваем данные с сервера
     const snap = await getDocFromServer(ref);
     
     if (snap.exists()) {
@@ -103,27 +109,29 @@ export async function loadCloudData() {
         state.assets = cloud.assets || [];
         state.rates = cloud.rates || { USD: null, CNY: null };
         state.prevRates = cloud.prevRates || { USD: null, CNY: null };
-        state.lastPrices = cloud.lastPrices || {};
+        
+        // ПУНКТ 2: Всегда очищаем локальные цены, чтобы загрузить их заново
+        state.lastPrices = {}; 
       }
     } else {
-      // Данных нет (первый вход) - создаем категории
       ensureInitialCategories();
     }
     
-    state.isLoaded = true; // <--- ДАННЫЕ УСПЕШНО ЗАГРУЖЕНЫ. МОЖНО СОХРАНЯТЬ.
+    state.isLoaded = true; 
     render();
-    setStatus('Данные загружены из облака');
+    setStatus('Данные загружены. Загрузка котировок...');
+    
     if (!snap.exists() || (!snap.data()?.categories?.length && !snap.data()?.assets?.length)) {
        await saveCloudData(true);
     }
   } catch (e) {
-    state.isLoaded = false; // <--- ОШИБКА ЗАГРУЗКИ. СОХРАНЕНИЕ ЗАБЛОКИРОВАНО.
+    state.isLoaded = false; 
     const code = (e.code || '').toString().toLowerCase();
-    const msg = (e.message || '').toString().toLowerCase();
+    const msg = (e.message || '').toLowerCase();
     const isNetwork = code === 'unavailable' || code === 'deadline-exceeded' || msg.includes('offline') || msg.includes('network') || msg.includes('failed to get document');
     
     if (isNetwork) {
-      setStatus('❌ ОШИБКА: Нет доступа к Firebase (блокировка Google). Данные в облаке целы, но браузер не может их скачать. Добавление активов ЗАБЛОКИРОВАНО. Включите VPN.', 'error');
+      setStatus('❌ ОШИБКА: Нет доступа к Firebase. Включите VPN.', 'error');
     } else {
       setStatus('Ошибка синхронизации: ' + (e.code || e.message), 'error');
     }
@@ -131,6 +139,9 @@ export async function loadCloudData() {
     ensureInitialCategories();
     render();
   }
+  
+  // ПУНКТ 1: Сигнал для автоматического запуска обновления цен в app.js
+  window.dispatchEvent(new Event('financeDataLoaded'));
 }
 
 export function initAuthListener() {
@@ -147,6 +158,7 @@ export function initAuthListener() {
       document.getElementById('userEmail').textContent = '';
       state.categories = [];
       state.assets = [];
+      state.lastPrices = {};
       state.isLoaded = false;
     }
   });
