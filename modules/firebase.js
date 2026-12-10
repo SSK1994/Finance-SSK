@@ -61,7 +61,6 @@ export async function saveCloudData(immediate = false) {
     try {
       const ref = doc(db, 'users', session.currentUser.uid);
       
-      // ПУНКТ 2: Исключаем цены (lastPrices) из сохранения в облако
       const dataToSave = { 
         categories: state.categories,
         assets: state.assets,
@@ -110,7 +109,6 @@ export async function loadCloudData() {
         state.rates = cloud.rates || { USD: null, CNY: null };
         state.prevRates = cloud.prevRates || { USD: null, CNY: null };
         
-        // ПУНКТ 2: Всегда очищаем локальные цены, чтобы загрузить их заново
         state.lastPrices = {}; 
       }
     } else {
@@ -140,13 +138,17 @@ export async function loadCloudData() {
     render();
   }
   
-  // ПУНКТ 1: Сигнал для автоматического запуска обновления цен в app.js
   window.dispatchEvent(new Event('financeDataLoaded'));
 }
 
 export function initAuthListener() {
   onAuthStateChanged(auth, async (user) => {
     session.currentUser = user;
+    
+    // Скрываем экран загрузки
+    const loadingScreen = document.getElementById('loadingScreen');
+    if (loadingScreen) loadingScreen.classList.add('hidden');
+
     if (user) {
       document.getElementById('authScreen').classList.add('hidden');
       document.getElementById('appScreen').classList.remove('hidden');
