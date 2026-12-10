@@ -6,8 +6,14 @@ body {
   max-width: 800px; margin: 0 auto;
 }
 h1 { font-size: 24px; margin-bottom: 16px; color: #fff; }
-.topbar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; gap: 12px; }
-.topbar h1 { margin-bottom: 0; }
+.topbar { display: flex; justify-content: flex-start; align-items: center; margin-bottom: 16px; }
+.topbar h1 { 
+  margin-bottom: 0; 
+  white-space: nowrap; 
+  display: flex; 
+  align-items: center; 
+  gap: 10px; 
+}
 .topbar-right { display: flex; align-items: center; gap: 8px; }
 .topbar-user { font-size: 12px; color: #888; max-width: 140px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .topbar .btn-icon { padding: 6px 8px; font-size: 14px; }
@@ -76,7 +82,7 @@ h1 { font-size: 24px; margin-bottom: 16px; color: #fff; }
 
 /* Экран загрузки */
 #loadingScreen {
-  position: fixed; /* Перекрывает весь экран */
+  position: fixed; 
   inset: 0;
   background: #0f0f1a;
   z-index: 9999;
