@@ -53,7 +53,7 @@ export async function saveCloudData(immediate = false) {
   if (!session.currentUser || !db) return;
 
   if (!state.isLoaded) {
-    if (immediate) alert('Ошибка: Нет связи с облаком. Ваши изменения не сохранены. Включите VPN.');
+    if (immediate) alert('Ошибка: Нет связи с облаком. Ваши изменения не сохранены.');
     return; 
   }
 
@@ -69,7 +69,7 @@ export async function saveCloudData(immediate = false) {
       };
       
       await setDoc(ref, dataToSave, { merge: true });
-      console.log('Сохранено в Firebase (без котировок)');
+      console.log('Сохранено в Firebase');
     } catch (e) {
       const code = (e.code || '').toString().toLowerCase();
       if (code !== 'unavailable') {
@@ -108,7 +108,6 @@ export async function loadCloudData() {
         state.assets = cloud.assets || [];
         state.rates = cloud.rates || { USD: null, CNY: null };
         state.prevRates = cloud.prevRates || { USD: null, CNY: null };
-        
         state.lastPrices = {}; 
       }
     } else {
@@ -138,26 +137,26 @@ export async function loadCloudData() {
     render();
   }
   
+  // Даем сигнал на загрузку цен
   window.dispatchEvent(new Event('financeDataLoaded'));
 }
 
 export function initAuthListener() {
   onAuthStateChanged(auth, async (user) => {
     session.currentUser = user;
-    
-    // Скрываем экран загрузки
     const loadingScreen = document.getElementById('loadingScreen');
-    if (loadingScreen) loadingScreen.classList.add('hidden');
 
     if (user) {
       document.getElementById('authScreen').classList.add('hidden');
       document.getElementById('appScreen').classList.remove('hidden');
-      document.getElementById('userEmail').textContent = user.email || user.displayName || '';
+      // Экран загрузки (loadingScreen) мы здесь НЕ СКРЫВАЕМ! 
+      // Он закроется только в moex.js после загрузки всех цен.
       await loadCloudData();
     } else {
       document.getElementById('authScreen').classList.remove('hidden');
       document.getElementById('appScreen').classList.add('hidden');
-      document.getElementById('userEmail').textContent = '';
+      if (loadingScreen) loadingScreen.classList.add('hidden'); // Показываем экран входа
+      
       state.categories = [];
       state.assets = [];
       state.lastPrices = {};
