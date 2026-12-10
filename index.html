@@ -10,9 +10,9 @@
 </head>
 <body>
 
-  <!-- Экран загрузки (теперь перекрывает весь экран) -->
+  <!-- Экран загрузки (висит до полной готовности данных) -->
   <div id="loadingScreen">
-    <img src="favicon.svg" alt="Загрузка" style="width: 48px; height: 48px; border-radius: 50%; animation: pulse 1.5s infinite;">
+    <img src="favicon.svg" alt="Загрузка" style="width: 64px; height: 64px; border-radius: 50%; animation: pulse 1.5s infinite;">
   </div>
 
   <div id="authScreen" class="hidden">
@@ -34,13 +34,9 @@
   <div id="appScreen" class="hidden">
     <div class="topbar">
       <h1>
-        <img src="favicon.svg" style="height: 32px; width: 32px; vertical-align: middle; margin-right: 8px; border-radius: 50%;">
+        <img src="favicon.svg" style="height: 32px; width: 32px; border-radius: 50%;">
         Мои активы
       </h1>
-      <div class="topbar-right">
-        <span id="userEmail" class="topbar-user"></span>
-        <button class="btn-icon" onclick="handleLogout()" title="Выйти" style="color:#f44336;border-color:#f44336; font-size:12px; padding: 4px 8px;">Выйти</button>
-      </div>
     </div>
 
     <div class="summary">
