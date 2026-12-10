@@ -221,9 +221,13 @@ export async function refreshPrices() {
     console.error('refreshPrices:', e);
     setStatus('Ошибка обновления: ' + e.message, 'error');
   } finally {
-    state.isUpdatingPrices = false; // <--- ВЫКЛЮЧАЕМ РЕЖИМ ЗАГРУЗКИ
+    state.isUpdatingPrices = false; 
     refreshing = false;
     if (btn) btn.disabled = false;
-    render(); // Перерисовываем экран с финальными цифрами
+    render(); 
+
+    // СКРЫВАЕМ ЭКРАН ЗАГРУЗКИ, когда все данные (и портфель, и цены) полностью готовы
+    const loadingScreen = document.getElementById('loadingScreen');
+    if (loadingScreen) loadingScreen.classList.add('hidden');
   }
 }
