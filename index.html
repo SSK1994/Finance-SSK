@@ -10,8 +10,15 @@
 </head>
 <body>
 
-  <div id="authScreen">
-    <h2>📊 Мои активы</h2>
+  <!-- Экран загрузки (висит до ответа Firebase) -->
+  <div id="loadingScreen">
+    <img src="favicon.svg" alt="Загрузка" style="width: 48px; height: 48px; border-radius: 50%; animation: pulse 1.5s infinite;">
+  </div>
+
+  <!-- Экран входа (по умолчанию скрыт) -->
+  <div id="authScreen" class="hidden">
+    <img src="favicon.svg" alt="Logo" class="auth-logo">
+    <h2>Мои активы</h2>
     <div class="auth-subtitle">Войдите, чтобы синхронизировать данные между устройствами</div>
     <button class="btn btn-google" onclick="handleGoogleLogin()">
       <svg viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg">
@@ -25,6 +32,7 @@
     <div id="authError"></div>
   </div>
 
+  <!-- Основное приложение (по умолчанию скрыто) -->
   <div id="appScreen" class="hidden">
     <div class="topbar">
       <h1>
@@ -51,8 +59,6 @@
     <div class="pie-chart-box" id="pieChartContainer"></div>
 
     <div id="categoriesContainer"></div>
-
-    <!-- Кнопка обновления цен убрана -->
   </div>
 
   <div class="modal-overlay" id="categoryModal">
