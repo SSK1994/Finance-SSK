@@ -7,7 +7,6 @@ import {
   exportData
 } from './modules/ui.js';
 
-// Экспорт функций в window для работы inline-кнопок в HTML
 Object.assign(window, {
   handleGoogleLogin, handleLogout, refreshPrices, render,
   toggleCategory,
@@ -16,15 +15,18 @@ Object.assign(window, {
   exportData
 });
 
-// Кнопка обновления цен
-document.getElementById('refreshBtn').addEventListener('click', refreshPrices);
+// АВТООБНОВЛЕНИЕ: Как только данные из Firebase загружены, сразу запускаем загрузку котировок
+window.addEventListener('financeDataLoaded', () => {
+  // Небольшая задержка, чтобы интерфейс успел отрисоваться
+  setTimeout(() => {
+    refreshPrices();
+  }, 100);
+});
 
-// Запуск слушателя авторизации Firebase
+// Запуск авторизации
 initAuthListener();
 
-// ==========================================
-// РЕГИСТРАЦИЯ PWA (Установка на телефон)
-// ==========================================
+// Регистрация PWA
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('sw.js')
