@@ -74,7 +74,22 @@ h1 { font-size: 24px; margin-bottom: 16px; color: #fff; }
 .status.warn { color: #ff9800; }
 .hidden { display: none; }
 
+/* Экран загрузки */
+#loadingScreen {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  height: 100vh;
+}
+#loadingScreen.hidden { display: none; }
+@keyframes pulse {
+  0% { opacity: 0.6; transform: scale(0.95); }
+  50% { opacity: 1; transform: scale(1.05); }
+  100% { opacity: 0.6; transform: scale(0.95); }
+}
+
 #authScreen { max-width: 360px; margin: 80px auto; background: #1a1a2e; border-radius: 16px; padding: 32px; border: 1px solid #2a2a4a; text-align: center; }
+.auth-logo { width: 64px; height: 64px; border-radius: 50%; margin-bottom: 12px; }
 #authScreen h2 { color: #fff; margin-bottom: 8px; font-size: 22px; }
 #authScreen .auth-subtitle { color: #888; font-size: 13px; margin-bottom: 24px; }
 #authError { color: #f44336; font-size: 13px; text-align: center; margin-top: 16px; min-height: 18px; }
