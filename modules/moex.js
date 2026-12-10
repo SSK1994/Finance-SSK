@@ -36,7 +36,7 @@ async function fetchAllStockPrices(tickers) {
   for (const ticker of tickers) {
     let success = false;
     
-    // ИСПРАВЛЕНИЕ: Запрашиваем LASTTOPREVPRICE вместо LASTCHANGEPRCNT
+    // Запрашиваем LASTTOPREVPRICE (изменение к закрытию вчерашнего дня)
     const urlTqbr = `https://iss.moex.com/iss/engines/stock/markets/shares/boards/TQBR/securities/${ticker}.xml?iss.meta=off&iss.only=securities,marketdata&securities.columns=SECID,PREVPRICE&marketdata.columns=SECID,LAST,MARKETPRICE,LASTTOPREVPRICE`;
     try {
       const data = await fetchMoex(urlTqbr, ['securities', 'marketdata']);
@@ -44,7 +44,6 @@ async function fetchAllStockPrices(tickers) {
       const md = data.marketdata[0] || {};
       const live = posNum(md.LAST) ?? posNum(md.MARKETPRICE);
       if (live != null) {
-        // ИСПРАВЛЕНИЕ: Берем значение из LASTTOPREVPRICE
         prices[ticker] = { price: live, changePct: anyNum(md.LASTTOPREVPRICE), source: 'TQBR' };
         success = true;
       } else {
@@ -57,7 +56,6 @@ async function fetchAllStockPrices(tickers) {
     } catch (e) {}
 
     if (!success) {
-      // ИСПРАВЛЕНИЕ: Запрашиваем LASTTOPREVPRICE для TQTF
       const urlTqtf = `https://iss.moex.com/iss/engines/stock/markets/shares/boards/TQTF/securities/${ticker}.xml?iss.meta=off&iss.only=securities,marketdata&securities.columns=SECID,PREVPRICE&marketdata.columns=SECID,LAST,MARKETPRICE,LASTTOPREVPRICE`;
       try {
         const data = await fetchMoex(urlTqtf, ['securities', 'marketdata']);
@@ -65,7 +63,6 @@ async function fetchAllStockPrices(tickers) {
         const md = data.marketdata[0] || {};
         const live = posNum(md.LAST) ?? posNum(md.MARKETPRICE);
         if (live != null) {
-          // ИСПРАВЛЕНИЕ: Берем значение из LASTTOPREVPRICE
           prices[ticker] = { price: live, changePct: anyNum(md.LASTTOPREVPRICE), source: 'TQTF' };
         } else {
           const prev = posNum(sec.PREVPRICE);
@@ -132,6 +129,7 @@ export async function refreshPrices() {
   if (!session.currentUser || refreshing) return;
   refreshing = true;
   
+  state.isUpdatingPrices = true; // <--- ВКЛЮЧАЕМ РЕЖИМ ЗАГРУЗКИ
   const btn = document.getElementById('refreshBtn');
   if (btn) btn.disabled = true;
   const problems = [];
@@ -209,7 +207,6 @@ export async function refreshPrices() {
       summary.push(`облигации ${ok}/${bondAssets.length}`);
     }
 
-    render();
     saveCloudData();
     const time = new Date().toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
     let msg = (problems.length ? 'Обновлено с ошибками' : 'Обновлено') + ` в ${time}`;
@@ -219,11 +216,14 @@ export async function refreshPrices() {
       console.warn('refreshPrices:', problems);
     }
     setStatus(msg, problems.length ? 'warn' : '');
+    
   } catch (e) {
     console.error('refreshPrices:', e);
     setStatus('Ошибка обновления: ' + e.message, 'error');
   } finally {
+    state.isUpdatingPrices = false; // <--- ВЫКЛЮЧАЕМ РЕЖИМ ЗАГРУЗКИ
     refreshing = false;
     if (btn) btn.disabled = false;
+    render(); // Перерисовываем экран с финальными цифрами
   }
 }
