@@ -18,9 +18,28 @@ export function fmtPctSimple(n) { return n == null ? '—' : n.toFixed(1) + '%';
 
 export function setStatus(t, cls) {
   const el = document.getElementById('statusText');
-  if (!el) return;
-  el.textContent = t;
-  el.className = 'status' + (cls ? ' ' + cls : '');
+  if (el) {
+    el.textContent = t;
+    el.className = 'status' + (cls ? ' ' + cls : '');
+  }
+  
+  // Дублируем текст на экран загрузки
+  const lt = document.getElementById('loadingText');
+  const ls = document.getElementById('loadingScreen');
+  if (lt && ls && !ls.classList.contains('hidden')) {
+    const firstLine = t.split('\n')[0]; 
+    lt.innerHTML = firstLine + '<span class="loading-dots"></span>';
+  }
+}
+
+// Таймер для подсказки, если загрузка затянулась
+let loadingTimer = null;
+export function startLoadingTimer() {
+  if (loadingTimer) clearTimeout(loadingTimer);
+  loadingTimer = setTimeout(() => {
+    const hint = document.getElementById('loadingHint');
+    if (hint) hint.classList.remove('hidden');
+  }, 10000); // Через 10 секунд
 }
 
 export function render() {
@@ -28,7 +47,6 @@ export function render() {
   if (!container) return;
   container.innerHTML = '';
 
-  // Пока грузятся цены, пишем «Загрузка...», а не промежуточную сумму
   if (state.isUpdatingPrices && state.isLoaded) {
     document.getElementById('totalValue').textContent = 'Загрузка...';
     document.getElementById('dailyChange').textContent = '...';
@@ -121,7 +139,6 @@ export function renderPieChart() {
   const box = document.getElementById('pieChartContainer');
   if (!box) return;
   
-  // СКРЫВАЕМ ДИАГРАММУ, ПОКА ЦЕНЫ НЕ ЗАГРУЖЕНЫ
   if (state.isUpdatingPrices && state.isLoaded) {
     box.classList.add('hidden');
     return;
