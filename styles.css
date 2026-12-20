@@ -3,20 +3,33 @@ body {
   font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   background: #0f0f1a; color: #e0e0e0;
   padding: 16px; padding-bottom: 100px;
-  max-width: 800px; margin: 0 auto;
+  max-width: 1200px; margin: 0 auto;
 }
 h1 { font-size: 24px; margin-bottom: 16px; color: #fff; }
-.topbar { display: flex; justify-content: flex-start; align-items: center; margin-bottom: 16px; }
-.topbar h1 { 
-  margin-bottom: 0; 
-  white-space: nowrap; 
-  display: flex; 
-  align-items: center; 
-  gap: 10px; 
+
+/* Topbar + Tabs */
+.topbar { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; flex-wrap: wrap; }
+.topbar .logo { height: 32px; width: 32px; border-radius: 50%; flex-shrink: 0; }
+.tab-nav { display: flex; gap: 4px; flex-wrap: wrap; }
+.nav-tab {
+  background: none;
+  border: 1px solid transparent;
+  color: #888;
+  font-size: 18px;
+  font-weight: 600;
+  cursor: pointer;
+  padding: 6px 12px;
+  border-radius: 8px;
+  transition: color 0.15s, background 0.15s;
+  white-space: nowrap;
 }
+.nav-tab:hover { color: #fff; background: #1e2a4a; }
+.nav-tab.active { color: #7eb8ff; background: #16213e; border-color: #2a3a6a; }
+
 .topbar-right { display: flex; align-items: center; gap: 8px; }
 .topbar-user { font-size: 12px; color: #888; max-width: 140px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .topbar .btn-icon { padding: 6px 8px; font-size: 14px; }
+
 .summary { background: linear-gradient(135deg, #1e1e3a, #2a2a4a); border-radius: 16px; padding: 20px; margin-bottom: 20px; border: 1px solid #3a3a5a; }
 .summary-label { font-size: 12px; color: #888; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 4px; }
 .summary .total { font-size: 32px; font-weight: 700; color: #fff; }
@@ -58,7 +71,7 @@ h1 { font-size: 24px; margin-bottom: 16px; color: #fff; }
 .btn-google svg { width: 20px; height: 20px; flex-shrink: 0; }
 .modal-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.7); z-index: 100; align-items: center; justify-content: center; padding: 20px; }
 .modal-overlay.active { display: flex; }
-.modal { background: #1a1a2e; border-radius: 16px; padding: 24px; width: 100%; max-width: 400px; border: 1px solid #2a2a4a; max-height: 90vh; overflow-y: auto; }
+.modal { background: #1a1a2e; border-radius: 16px; padding: 24px; width: 100%; max-width: 460px; border: 1px solid #2a2a4a; max-height: 90vh; overflow-y: auto; }
 .modal h3 { margin-bottom: 16px; color: #fff; }
 .modal label { display: block; font-size: 13px; color: #888; margin-bottom: 4px; margin-top: 12px; }
 .modal input, .modal select { width: 100%; padding: 10px 12px; border-radius: 8px; border: 1px solid #333; background: #0f0f1a; color: #e0e0e0; font-size: 15px; outline: none; }
@@ -66,67 +79,23 @@ h1 { font-size: 24px; margin-bottom: 16px; color: #fff; }
 .modal .modal-actions { display: flex; gap: 8px; margin-top: 20px; }
 .modal .modal-actions .btn { margin-top: 0; }
 .btn-secondary { background: #2a2a4a; color: #ccc; border-color: #3a3a5a; }
-.status { 
-  font-size: 12px; 
-  color: #666; 
-  text-align: center; 
-  margin-top: 12px; 
-  padding-top: 12px;
-  border-top: 1px solid #2a2a4a;
-  word-break: break-word; 
-  white-space: pre-line; 
-}
+.status { font-size: 12px; color: #666; text-align: center; margin-top: 12px; padding-top: 12px; border-top: 1px solid #2a2a4a; word-break: break-word; white-space: pre-line; }
 .status.error { color: #f44336; }
 .status.warn { color: #ff9800; }
 .hidden { display: none; }
 
 /* Экран загрузки */
 #loadingScreen {
-  position: fixed; 
-  inset: 0;
-  background: #0f0f1a;
-  z-index: 9999;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  align-items: center;
-  gap: 24px;
+  position: fixed; inset: 0; background: #0f0f1a; z-index: 9999;
+  display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 24px;
 }
 #loadingScreen.hidden { display: none; }
-
-.loading-text {
-  font-size: 15px;
-  color: #888;
-  text-align: center;
-  padding: 0 20px;
-  min-height: 24px;
-}
-.loading-hint {
-  font-size: 12px;
-  color: #ff9800;
-  text-align: center;
-  padding: 0 20px;
-}
+.loading-text { font-size: 15px; color: #888; text-align: center; padding: 0 20px; min-height: 24px; }
+.loading-hint { font-size: 12px; color: #ff9800; text-align: center; padding: 0 20px; }
 .loading-hint.hidden { display: none; }
-
-.loading-dots::after {
-  content: '';
-  display: inline-block;
-  width: 20px;
-  text-align: left;
-  animation: dots 1.5s steps(4, end) infinite;
-}
-@keyframes dots {
-  0%, 20% { content: ''; }
-  40% { content: '.'; }
-  60% { content: '..'; }
-  80%, 100% { content: '...'; }
-}
-@keyframes pulse {
-  0% { opacity: 0.6; transform: scale(0.95); }
-  50% { opacity: 1; transform: scale(1.05); }
-  100% { opacity: 0.6; transform: scale(0.95); }
-}
+.loading-dots::after { content: ''; display: inline-block; width: 20px; text-align: left; animation: dots 1.5s steps(4, end) infinite; }
+@keyframes dots { 0%, 20% { content: ''; } 40% { content: '.'; } 60% { content: '..'; } 80%, 100% { content: '...'; } }
+@keyframes pulse { 0% { opacity: 0.6; transform: scale(0.95); } 50% { opacity: 1; transform: scale(1.05); } 100% { opacity: 0.6; transform: scale(0.95); } }
 
 #authScreen { max-width: 360px; margin: 80px auto; background: #1a1a2e; border-radius: 16px; padding: 32px; border: 1px solid #2a2a4a; text-align: center; }
 .auth-logo { width: 64px; height: 64px; border-radius: 50%; margin-bottom: 12px; }
@@ -148,7 +117,37 @@ h1 { font-size: 24px; margin-bottom: 16px; color: #fff; }
 .legend-pct { color: #7eb8ff; font-size: 12px; min-width: 48px; text-align: right; white-space: nowrap; }
 .empty-chart { color: #666; text-align: center; padding: 20px; font-size: 14px; }
 
+/* ========== ТРАТЫ ========== */
+.expenses-table-wrap { overflow-x: auto; background: #1a1a2e; border-radius: 12px; border: 1px solid #2a2a4a; margin-bottom: 16px; }
+.expenses-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.expenses-table th { text-align: center; padding: 10px 8px; background: #16213e; color: #aaa; font-weight: 600; font-size: 11px; border-bottom: 1px solid #2a2a4a; white-space: nowrap; }
+.expenses-table td { padding: 10px 8px; text-align: center; border-bottom: 1px solid #222; white-space: nowrap; }
+.expenses-table td:first-child { text-align: left; font-weight: 600; }
+.month-row { cursor: pointer; transition: background 0.15s; }
+.month-row:hover { background: #1e2a4a; }
+.month-row .total-cell { color: #7eb8ff; font-weight: 600; }
+.year-row { cursor: pointer; background: #16213e; font-weight: 600; font-size: 15px; }
+.year-row:hover { background: #1e2a4a; }
+.year-row td { padding: 12px 16px; text-align: left; color: #fff; }
+.year-toggle { display: inline-block; transition: transform 0.2s; margin-right: 8px; color: #888; }
+.year-toggle.collapsed { transform: rotate(-90deg); }
+.empty-state { text-align: center; color: #666; padding: 40px 20px; font-size: 14px; }
+
+.bank-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-top: 8px; }
+.bank-pick-btn { background: #16213e; color: #7eb8ff; border: 1px solid #2a3a6a; border-radius: 10px; padding: 12px 8px; cursor: pointer; font-size: 13px; font-weight: 600; transition: background 0.15s; }
+.bank-pick-btn:hover { background: #1e2a5a; color: #fff; }
+
+.bank-entry { display: flex; justify-content: space-between; align-items: center; padding: 12px 14px; background: #0f0f1a; border-radius: 8px; margin-bottom: 8px; border: 1px solid #222; }
+.bank-entry .bank-info { flex: 1; cursor: pointer; display: flex; justify-content: space-between; align-items: center; }
+.bank-entry .bank-info:hover .bank-name { color: #7eb8ff; }
+.bank-entry .bank-name { font-weight: 600; }
+.bank-entry .bank-total { color: #7eb8ff; font-size: 13px; }
+.bank-entry .delete-bank-btn { margin-left: 8px; }
+
 @media (max-width: 650px) {
   .asset-item { flex-wrap: wrap; }
   .asset-item .qty, .asset-item .price, .asset-item .chg, .asset-item .total, .asset-item .share { min-width: auto; }
+  .tab-nav { width: 100%; }
+  .nav-tab { font-size: 16px; padding: 6px 10px; }
+  .bank-grid { grid-template-columns: 1fr; }
 }
