@@ -94,7 +94,6 @@ function aggregateMonth(month) {
   return result;
 }
 
-// «Сумма» = все категории (включая Разовые) минус Кешбэк (Кешбэк + Кэшбэк такси)
 function calcSum(agg) {
   return agg.groceries + agg.fastfood + agg.health + agg.home + agg.clothes +
          agg.transport + agg.utilities + agg.internet + agg.one_time -
@@ -116,6 +115,12 @@ function calcLMT12(month) {
 function fmt(n) {
   if (!n) return '';
   return Math.round(n).toLocaleString('ru-RU');
+}
+
+function escapeHtml(str) {
+  return String(str).replace(/[&<>"']/g, c => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+  }[c]));
 }
 
 function showModal(id) {
@@ -244,7 +249,6 @@ let chartMode = 'monthly';
 let enabledYears = new Set();
 let knownYears = new Set();
 
-// ==== Render bar chart ====
 function renderBarChart(container, years) {
   const W = 800, H = 320;
   const padL = 60, padR = 20, padT = 20, padB = 40;
@@ -299,7 +303,6 @@ function renderBarChart(container, years) {
   container.innerHTML = svg;
 }
 
-// ==== Render cumulative chart ====
 function renderCumulativeChart(container, years) {
   const W = 800, H = 320;
   const padL = 60, padR = 20, padT = 20, padB = 40;
@@ -454,15 +457,29 @@ export function renderExpensesPage() {
   `;
 
   years.forEach(year => {
-    html += `<tr class="year-row" data-year="${year}"><td colspan="14"><span class="year-toggle">▼</span> ${year}</td></tr>`;
+    html += `<tr class="year-row" data-year="${year}"><td colspan="14"><span class="year-toggle collapsed">▼</span> ${year}</td></tr>`;
 
     const yearMonths = byYear[year].sort((a, b) => a.month - b.month);
     yearMonths.forEach(m => {
       const agg = aggregateMonth(m);
       const sum = calcSum(agg);
       const lmt = calcLMT12(m);
+
+      // Собираем комментарии к разовым
+      const commentParts = [];
+      Object.entries(m.banks || {}).forEach(([bankId, bankData]) => {
+        const txt = (bankData.one_time_comment || '').trim();
+        if (txt) {
+          const bn = BANKS.find(b => b.id === bankId)?.name || bankId;
+          commentParts.push(`${bn}: ${txt}`);
+        }
+      });
+      const hasComment = commentParts.length > 0;
+      const oneTimeTitle = hasComment ? escapeHtml(commentParts.join('\n')) : '';
+      const oneTimeStyle = hasComment ? 'cursor:help; text-decoration: underline dotted;' : '';
+
       html += `
-        <tr class="month-row" data-month-id="${m.id}" data-year="${year}">
+        <tr class="month-row" data-month-id="${m.id}" data-year="${year}" style="display:none">
           <td>${MONTH_NAMES[m.month - 1]} ${m.year}</td>
           <td>${fmt(agg.groceries)}</td>
           <td>${fmt(agg.fastfood)}</td>
@@ -475,7 +492,7 @@ export function renderExpensesPage() {
           <td>${fmt(agg.cashback + agg.cashback_taxi)}</td>
           <td class="total-cell">${fmt(sum)}</td>
           <td>${fmt(lmt)}</td>
-          <td>${fmt(agg.one_time)}</td>
+          <td${hasComment ? ` title="${oneTimeTitle}"` : ''} style="${oneTimeStyle}">${fmt(agg.one_time)}</td>
           <td><button class="btn-icon" onclick="event.stopPropagation(); openBankPickerForMonth('${m.id}')" title="Добавить банк">+</button></td>
         </tr>
       `;
@@ -522,6 +539,18 @@ export function addNextMonth() {
   ensureMonth(y, m);
   saveCloudData(true);
   renderExpensesPage();
+
+  // Автоматически раскрываем год нового месяца и прокручиваем к нему
+  setTimeout(() => {
+    const row = document.querySelector(`.year-row[data-year="${y}"]`);
+    if (row) {
+      const toggle = row.querySelector('.year-toggle');
+      if (toggle && toggle.classList.contains('collapsed')) {
+        row.click();
+      }
+      row.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+  }, 60);
 }
 
 // ==== Month detail ====
@@ -646,7 +675,7 @@ export function openBankForm(monthId, bankId, returnToDetail = false) {
     if (cat.hasComment) {
       html += `
         <label>Комментарий к разовым</label>
-        <input type="text" data-comment="one_time" value="${bankData.one_time_comment || ''}" placeholder="Например: Ремонт машины">
+        <input type="text" data-comment="one_time" value="${escapeHtml(bankData.one_time_comment || '')}" placeholder="Например: Ремонт машины">
       `;
     }
   });
