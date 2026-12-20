@@ -57,10 +57,14 @@
 
     <!-- СТРАНИЦА «ТРАТЫ» -->
     <div id="expensesPage" class="hidden">
-      <div class="pie-chart-box">
-        <div class="empty-chart">График появится позже</div>
+      <div class="pie-chart-box" id="expensesChartBox">
+        <div class="chart-toggle">
+          <button class="chart-tab active" data-chart="monthly" onclick="switchExpensesChart('monthly')">Траты по месяцам</button>
+          <button class="chart-tab" data-chart="cumulative" onclick="switchExpensesChart('cumulative')">Накопленные траты с начала года</button>
+        </div>
+        <div id="expensesChartContainer"></div>
+        <div id="expensesChartLegend" class="chart-legend"></div>
       </div>
-      <button class="btn" onclick="openAddMonthModal()" style="margin-bottom: 16px;">➕ Добавить новый месяц</button>
       <div id="expensesContainer"></div>
     </div>
   </div>
@@ -116,20 +120,6 @@
   </div>
 
   <!-- Модалки расходов -->
-  <div class="modal-overlay" id="addMonthModal">
-    <div class="modal">
-      <h3>Добавить месяц</h3>
-      <label>Год</label>
-      <select id="addMonthYear"></select>
-      <label>Месяц</label>
-      <select id="addMonthMonth"></select>
-      <div class="modal-actions">
-        <button class="btn btn-secondary" onclick="closeModal('addMonthModal')">Отмена</button>
-        <button class="btn" onclick="saveNewMonthFromModal()">Создать</button>
-      </div>
-    </div>
-  </div>
-
   <div class="modal-overlay" id="monthDetailModal">
     <div class="modal">
       <h3 id="monthDetailTitle"></h3>
