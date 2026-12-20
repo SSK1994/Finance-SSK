@@ -36,16 +36,16 @@
     <div class="topbar">
       <img src="favicon.svg" class="logo">
       <div class="tab-nav">
-        <button class="nav-tab active" data-tab="portfolio" onclick="switchTab('portfolio')">Мои активы</button>
+        <button class="nav-tab active" data-tab="portfolio" onclick="switchTab('portfolio')">Активы</button>
         <button class="nav-tab" data-tab="expenses" onclick="switchTab('expenses')">Траты</button>
       </div>
     </div>
 
-    <!-- СТРАНИЦА «МОИ АКТИВЫ» -->
     <div id="portfolioPage">
       <div class="summary">
         <div class="summary-label">Общая стоимость</div>
         <div class="total" id="totalValue">— ₽</div>
+        <div class="capital-in-expenses" id="capitalInExpenses" style="font-size:13px; color:#7eb8ff; margin-top:6px;"></div>
         <div class="summary-label" style="margin-top:14px;">Изменение за день</div>
         <div class="change" id="dailyChange">—</div>
         <div class="rates" id="ratesInfo"></div>
@@ -55,7 +55,6 @@
       <div id="categoriesContainer"></div>
     </div>
 
-    <!-- СТРАНИЦА «ТРАТЫ» -->
     <div id="expensesPage" class="hidden">
       <div class="pie-chart-box" id="expensesChartBox">
         <div class="chart-toggle">
@@ -126,8 +125,7 @@
     <div class="modal">
       <h3 id="monthDetailTitle"></h3>
       <div id="monthDetailContent" style="margin: 16px 0;"></div>
-      <div class="modal-actions">
-        <button class="btn btn-secondary" onclick="clearCurrentMonth()" style="color:#f44336;border-color:#f44336;">Очистить месяц</button>
+      <div class="modal-actions" style="flex-wrap: nowrap;">
         <button class="btn" onclick="openBankPickerForCurrentMonth()">➕ Добавить траты</button>
         <button class="btn btn-secondary" onclick="openAccountsFormForCurrentMonth()">💰 Добавить Активы</button>
       </div>
