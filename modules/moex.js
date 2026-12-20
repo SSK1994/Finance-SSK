@@ -35,8 +35,7 @@ async function fetchAllStockPrices(tickers) {
   const prices = {}, errors = [];
   for (const ticker of tickers) {
     let success = false;
-    
-    // Запрашиваем LASTTOPREVPRICE (изменение к закрытию вчерашнего дня)
+
     const urlTqbr = `https://iss.moex.com/iss/engines/stock/markets/shares/boards/TQBR/securities/${ticker}.xml?iss.meta=off&iss.only=securities,marketdata&securities.columns=SECID,PREVPRICE&marketdata.columns=SECID,LAST,MARKETPRICE,LASTTOPREVPRICE`;
     try {
       const data = await fetchMoex(urlTqbr, ['securities', 'marketdata']);
@@ -74,7 +73,7 @@ async function fetchAllStockPrices(tickers) {
         errors.push(`${ticker}: ${e.message}`);
       }
     }
-    await sleep(150); 
+    await sleep(150);
   }
   return { prices, errors };
 }
@@ -84,7 +83,7 @@ async function fetchBondData(ticker, type) {
   const data = await fetchMoex(url, ['securities', 'marketdata']);
   const securities = data.securities || [];
   const marketdata = data.marketdata || [];
-  
+
   if (securities.length === 0 && marketdata.length === 0) throw new Error('не найдена среди облигаций MOEX');
 
   const preferred = (type === 'linker') ? 'TQOB' : 'TQCB';
@@ -105,21 +104,20 @@ async function fetchBondData(ticker, type) {
   };
 }
 
-// Запрашиваем курсы с быстрого JSON-зеркала (без CORS и без прокси)
 async function fetchCbrRates() {
   const resp = await fetch('https://www.cbr-xml-daily.ru/daily_json.js', { cache: 'no-store' });
   if (!resp.ok) throw new Error('HTTP ' + resp.status);
-  
+
   const data = await resp.json();
   const rates = { USD: null, CNY: null, date: data.Date };
-  
+
   if (data.Valute && data.Valute.USD) {
     rates.USD = data.Valute.USD.Value / (data.Valute.USD.Nominal || 1);
   }
   if (data.Valute && data.Valute.CNY) {
     rates.CNY = data.Valute.CNY.Value / (data.Valute.CNY.Nominal || 1);
   }
-  
+
   if (rates.USD == null && rates.CNY == null) throw new Error('в ответе нет USD/CNY');
   return rates;
 }
@@ -128,13 +126,13 @@ let refreshing = false;
 export async function refreshPrices() {
   if (!session.currentUser || refreshing) return;
   refreshing = true;
-  
-  state.isUpdatingPrices = true; // <--- ВКЛЮЧАЕМ РЕЖИМ ЗАГРУЗКИ
+
+  state.isUpdatingPrices = true;
   const btn = document.getElementById('refreshBtn');
   if (btn) btn.disabled = true;
   const problems = [];
   const summary = [];
-  
+
   try {
     state.assets.forEach(a => {
       if ((a.type === 'stock' || a.type === 'cash' || a.type === 'deposit') && a.ticker === '1') {
@@ -216,18 +214,15 @@ export async function refreshPrices() {
       console.warn('refreshPrices:', problems);
     }
     setStatus(msg, problems.length ? 'warn' : '');
-    
+
   } catch (e) {
     console.error('refreshPrices:', e);
     setStatus('Ошибка обновления: ' + e.message, 'error');
   } finally {
-    state.isUpdatingPrices = false; 
+    state.isUpdatingPrices = false;
     refreshing = false;
     if (btn) btn.disabled = false;
-    render(); 
-
-    // СКРЫВАЕМ ЭКРАН ЗАГРУЗКИ, когда все данные (и портфель, и цены) полностью готовы
-    const loadingScreen = document.getElementById('loadingScreen');
-    if (loadingScreen) loadingScreen.classList.add('hidden');
+    render();
+    // loadingScreen здесь НЕ трогаем — он уже скрыт после загрузки данных из Firebase
   }
 }
