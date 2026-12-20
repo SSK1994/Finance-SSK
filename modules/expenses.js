@@ -34,6 +34,10 @@ export const MONTH_NAMES = [
   'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь'
 ];
 
+const MONTH_SHORT = ['Янв','Фев','Мар','Апр','Май','Июн','Июл','Авг','Сен','Окт','Ноя','Дек'];
+
+const YEAR_COLORS = ['#5B8FF9', '#5AD8A6', '#F6BD16', '#E8684A', '#6DC8EC', '#9270CA', '#FF9D4D', '#269A99', '#FF99C3', '#74C0FC', '#FFB3A7', '#B37FEB'];
+
 // ==== Helpers ====
 function ensureExpenses() {
   if (!state.expenses) state.expenses = { months: [] };
@@ -60,6 +64,20 @@ function ensureMonth(year, month) {
   return m;
 }
 
+function ensureAllMonths() {
+  let added = false;
+  for (let y = 2021; y <= 2026; y++) {
+    for (let m = 1; m <= 12; m++) {
+      const id = monthKey(y, m);
+      if (!state.expenses.months.find(x => x.id === id)) {
+        state.expenses.months.push({ id, year: y, month: m, banks: {} });
+        added = true;
+      }
+    }
+  }
+  return added;
+}
+
 function aggregateMonth(month) {
   const result = {
     groceries: 0, fastfood: 0, health: 0, home: 0, clothes: 0,
@@ -76,11 +94,11 @@ function aggregateMonth(month) {
   return result;
 }
 
-// «Сумма» теперь без «Разовых»
+// «Сумма» = все категории (включая Разовые) минус Кешбэк (Кешбэк + Кэшбэк такси)
 function calcSum(agg) {
   return agg.groceries + agg.fastfood + agg.health + agg.home + agg.clothes +
-         agg.transport + agg.utilities + agg.internet +
-         agg.cashback + agg.cashback_taxi;
+         agg.transport + agg.utilities + agg.internet + agg.one_time -
+         (agg.cashback + agg.cashback_taxi);
 }
 
 function calcLMT12(month) {
@@ -171,24 +189,245 @@ function parseFormula(input) {
   return result;
 }
 
+// ==== Years helpers for charts ====
+function getYearsWithData() {
+  ensureExpenses();
+  return [...new Set(state.expenses.months.map(m => m.year))].sort((a, b) => a - b);
+}
+
+function getYearMonthlyTotals(year) {
+  ensureExpenses();
+  const arr = new Array(12).fill(0);
+  for (let m = 1; m <= 12; m++) {
+    const id = monthKey(year, m);
+    const month = state.expenses.months.find(x => x.id === id);
+    if (month) arr[m - 1] = calcSum(aggregateMonth(month));
+  }
+  return arr;
+}
+
+function getYearCumulative(year) {
+  const monthly = getYearMonthlyTotals(year);
+  const cum = [];
+  let s = 0;
+  monthly.forEach(v => { s += v; cum.push(s); });
+  return cum;
+}
+
+function yearColor(year) {
+  const idx = (((year - 2021) % YEAR_COLORS.length) + YEAR_COLORS.length) % YEAR_COLORS.length;
+  return YEAR_COLORS[idx];
+}
+
+function niceMax(v) {
+  if (v <= 0) return 1;
+  const exp = Math.floor(Math.log10(v));
+  const base = Math.pow(10, exp);
+  const n = v / base;
+  let nice;
+  if (n <= 1) nice = 1;
+  else if (n <= 2) nice = 2;
+  else if (n <= 5) nice = 5;
+  else nice = 10;
+  return nice * base;
+}
+
+function fmtShort(n) {
+  if (n === 0) return '0';
+  if (n >= 1e6) return (n / 1e6).toFixed(1).replace('.0','') + 'M';
+  if (n >= 1e3) return (n / 1e3).toFixed(0) + 'k';
+  return Math.round(n).toString();
+}
+
+// ==== Chart state ====
+let chartMode = 'monthly';
+let enabledYears = new Set();
+let knownYears = new Set();
+
+// ==== Render bar chart ====
+function renderBarChart(container, years) {
+  const W = 800, H = 320;
+  const padL = 60, padR = 20, padT = 20, padB = 40;
+  const plotW = W - padL - padR;
+  const plotH = H - padT - padB;
+  const baseY = padT + plotH;
+
+  const data = years.map(y => ({ year: y, values: getYearMonthlyTotals(y) }));
+  let maxVal = 0;
+  data.forEach(d => d.values.forEach(v => { if (v > maxVal) maxVal = v; }));
+  if (maxVal <= 0) {
+    container.innerHTML = '<div class="chart-empty">Нет данных для отображения</div>';
+    return;
+  }
+  const maxRound = niceMax(maxVal);
+
+  const groupW = plotW / 12;
+  const barCount = data.length;
+
+  let svg = `<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg">`;
+
+  const steps = 4;
+  for (let i = 0; i <= steps; i++) {
+    const val = (maxRound / steps) * i;
+    const y = baseY - (val / maxRound) * plotH;
+    svg += `<line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="#2a2a4a" stroke-width="1" />`;
+    svg += `<text x="${padL - 8}" y="${y + 4}" fill="#666" font-size="11" text-anchor="end">${fmtShort(val)}</text>`;
+  }
+
+  data.forEach((d, idx) => {
+    const color = yearColor(d.year);
+    d.values.forEach((val, mIdx) => {
+      const gx = padL + mIdx * groupW;
+      const groupInnerW = groupW * 0.8;
+      const groupStart = gx + (groupW - groupInnerW) / 2;
+      const bw = groupInnerW / barCount - 2;
+      const x = groupStart + idx * (bw + 2);
+      const h = maxRound > 0 ? (val / maxRound) * plotH : 0;
+      const y = baseY - h;
+      if (val > 0) {
+        svg += `<rect x="${x}" y="${y}" width="${Math.max(1, bw)}" height="${h}" fill="${color}" rx="2"></rect>`;
+      }
+    });
+  });
+
+  MONTH_SHORT.forEach((lbl, i) => {
+    const x = padL + i * groupW + groupW / 2;
+    svg += `<text x="${x}" y="${H - 12}" fill="#888" font-size="12" text-anchor="middle">${lbl}</text>`;
+  });
+
+  svg += '</svg>';
+  container.innerHTML = svg;
+}
+
+// ==== Render cumulative chart ====
+function renderCumulativeChart(container, years) {
+  const W = 800, H = 320;
+  const padL = 60, padR = 20, padT = 20, padB = 40;
+  const plotW = W - padL - padR;
+  const plotH = H - padT - padB;
+  const baseY = padT + plotH;
+
+  const data = years.map(y => ({ year: y, values: getYearCumulative(y) }));
+  let maxVal = 0;
+  data.forEach(d => d.values.forEach(v => { if (v > maxVal) maxVal = v; }));
+  if (maxVal <= 0) {
+    container.innerHTML = '<div class="chart-empty">Нет данных для отображения</div>';
+    return;
+  }
+  const maxRound = niceMax(maxVal);
+
+  let svg = `<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg">`;
+
+  const steps = 4;
+  for (let i = 0; i <= steps; i++) {
+    const val = (maxRound / steps) * i;
+    const y = baseY - (val / maxRound) * plotH;
+    svg += `<line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="#2a2a4a" stroke-width="1" />`;
+    svg += `<text x="${padL - 8}" y="${y + 4}" fill="#666" font-size="11" text-anchor="end">${fmtShort(val)}</text>`;
+  }
+
+  const xPos = i => padL + (i / 11) * plotW;
+
+  data.forEach(d => {
+    const color = yearColor(d.year);
+    const pts = d.values.map((v, i) => ({ x: xPos(i), y: baseY - (maxRound > 0 ? (v / maxRound) * plotH : 0) }));
+    let path = '';
+    if (pts.length > 0) {
+      path = `M ${pts[0].x} ${pts[0].y}`;
+      for (let i = 0; i < pts.length - 1; i++) {
+        const p0 = pts[i];
+        const p1 = pts[i + 1];
+        const cx1 = p0.x + (p1.x - p0.x) / 3;
+        const cy1 = p0.y;
+        const cx2 = p1.x - (p1.x - p0.x) / 3;
+        const cy2 = p1.y;
+        path += ` C ${cx1} ${cy1}, ${cx2} ${cy2}, ${p1.x} ${p1.y}`;
+      }
+    }
+    svg += `<path d="${path}" fill="none" stroke="${color}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />`;
+    pts.forEach(p => {
+      svg += `<circle cx="${p.x}" cy="${p.y}" r="3" fill="${color}" />`;
+    });
+  });
+
+  MONTH_SHORT.forEach((lbl, i) => {
+    const x = xPos(i);
+    svg += `<text x="${x}" y="${H - 12}" fill="#888" font-size="12" text-anchor="middle">${lbl}</text>`;
+  });
+
+  svg += '</svg>';
+  container.innerHTML = svg;
+}
+
+function renderLegend(legendEl, allYears, activeYears) {
+  if (!legendEl) return;
+  if (!allYears.length) { legendEl.innerHTML = ''; return; }
+  let html = '';
+  allYears.forEach(year => {
+    const color = yearColor(year);
+    const active = activeYears.includes(year);
+    html += `<div class="chart-legend-item ${active ? '' : 'disabled'}" onclick="toggleChartYear(${year})">
+      <span class="chart-legend-color" style="background:${color};"></span>
+      <span>${year}</span>
+    </div>`;
+  });
+  legendEl.innerHTML = html;
+}
+
+export function renderExpensesChart() {
+  const container = document.getElementById('expensesChartContainer');
+  const legendEl = document.getElementById('expensesChartLegend');
+  if (!container) return;
+
+  document.querySelectorAll('.chart-tab').forEach(t => {
+    t.classList.toggle('active', t.dataset.chart === chartMode);
+  });
+
+  ensureExpenses();
+  const years = getYearsWithData();
+  years.forEach(y => {
+    if (!knownYears.has(y)) { knownYears.add(y); enabledYears.add(y); }
+  });
+  const activeYears = years.filter(y => enabledYears.has(y));
+
+  if (activeYears.length === 0) {
+    container.innerHTML = '<div class="chart-empty">Нет данных для отображения (все годы скрыты)</div>';
+  } else if (chartMode === 'monthly') {
+    renderBarChart(container, activeYears);
+  } else {
+    renderCumulativeChart(container, activeYears);
+  }
+
+  renderLegend(legendEl, years, activeYears);
+}
+
+export function switchExpensesChart(mode) {
+  chartMode = mode;
+  renderExpensesChart();
+}
+
+export function toggleChartYear(year) {
+  if (enabledYears.has(year)) enabledYears.delete(year);
+  else enabledYears.add(year);
+  renderExpensesChart();
+}
+
 // ==== Render table ====
 export function renderExpensesPage() {
   ensureExpenses();
+  const addedMonths = ensureAllMonths();
+  if (addedMonths && state.isLoaded) saveCloudData(true);
+
   const container = document.getElementById('expensesContainer');
   if (!container) return;
   container.innerHTML = '';
-
-  if (state.expenses.months.length === 0) {
-    container.innerHTML = '<div class="empty-state">Нет данных. Нажмите «Добавить новый месяц» чтобы начать.</div>';
-    return;
-  }
 
   const byYear = {};
   state.expenses.months.forEach(m => {
     if (!byYear[m.year]) byYear[m.year] = [];
     byYear[m.year].push(m);
   });
-  const years = Object.keys(byYear).map(Number).sort((a, b) => b - a);
+  const years = Object.keys(byYear).map(Number).sort((a, b) => a - b);
 
   let html = `
     <div class="expenses-table-wrap">
@@ -217,7 +456,7 @@ export function renderExpensesPage() {
   years.forEach(year => {
     html += `<tr class="year-row" data-year="${year}"><td colspan="14"><span class="year-toggle">▼</span> ${year}</td></tr>`;
 
-    const yearMonths = byYear[year].sort((a, b) => b.month - a.month);
+    const yearMonths = byYear[year].sort((a, b) => a.month - b.month);
     yearMonths.forEach(m => {
       const agg = aggregateMonth(m);
       const sum = calcSum(agg);
@@ -243,6 +482,7 @@ export function renderExpensesPage() {
     });
   });
 
+  html += `<tr class="add-month-row"><td colspan="14"><button class="btn-plus-row" onclick="addNextMonth()" title="Добавить следующий месяц">+</button></td></tr>`;
   html += '</tbody></table></div>';
   container.innerHTML = html;
 
@@ -260,42 +500,27 @@ export function renderExpensesPage() {
   container.querySelectorAll('.month-row').forEach(row => {
     row.addEventListener('click', () => openMonthDetail(row.dataset.monthId));
   });
+
+  renderExpensesChart();
 }
 
-// ==== Add month flow ====
-export function openAddMonthModal() {
-  const yearSel = document.getElementById('addMonthYear');
-  const monthSel = document.getElementById('addMonthMonth');
-  const now = new Date();
-  const curYear = now.getFullYear();
-
-  yearSel.innerHTML = '';
-  for (let y = 2020; y <= curYear + 1; y++) {
-    const opt = document.createElement('option');
-    opt.value = y;
-    opt.textContent = y;
-    if (y === curYear) opt.selected = true;
-    yearSel.appendChild(opt);
-  }
-
-  monthSel.innerHTML = '';
-  MONTH_NAMES.forEach((name, i) => {
-    const opt = document.createElement('option');
-    opt.value = i + 1;
-    opt.textContent = name;
-    if (i === now.getMonth()) opt.selected = true;
-    monthSel.appendChild(opt);
+export function addNextMonth() {
+  ensureExpenses();
+  let max = null;
+  state.expenses.months.forEach(m => {
+    if (!max || m.year > max.year || (m.year === max.year && m.month > max.month)) {
+      max = { year: m.year, month: m.month };
+    }
   });
-
-  showModal('addMonthModal');
-}
-
-export function saveNewMonthFromModal() {
-  const year = parseInt(document.getElementById('addMonthYear').value);
-  const month = parseInt(document.getElementById('addMonthMonth').value);
-  ensureMonth(year, month);
+  let y, m;
+  if (!max) { y = 2021; m = 1; }
+  else {
+    y = max.year;
+    m = max.month + 1;
+    if (m > 12) { m = 1; y++; }
+  }
+  ensureMonth(y, m);
   saveCloudData(true);
-  closeModal('addMonthModal');
   renderExpensesPage();
 }
 
@@ -489,8 +714,6 @@ document.querySelectorAll('.modal-overlay').forEach(overlay => {
 // ==== Экспорт в window ====
 if (typeof window !== 'undefined') {
   Object.assign(window, {
-    openAddMonthModal,
-    saveNewMonthFromModal,
     openMonthDetail,
     openBankForm,
     saveBankForm,
@@ -499,6 +722,9 @@ if (typeof window !== 'undefined') {
     openBankPickerForMonth,
     openBankPickerForCurrentMonth,
     pickBankFromModal,
-    closeModal
+    closeModal,
+    addNextMonth,
+    switchExpensesChart,
+    toggleChartYear
   });
 }
