@@ -36,7 +36,21 @@ export const MONTH_NAMES = [
 
 const MONTH_SHORT = ['Янв','Фев','Мар','Апр','Май','Июн','Июл','Авг','Сен','Окт','Ноя','Дек'];
 
-const YEAR_COLORS = ['#5B8FF9', '#5AD8A6', '#F6BD16', '#E8684A', '#6DC8EC', '#9270CA', '#FF9D4D', '#269A99', '#FF99C3', '#74C0FC', '#FFB3A7', '#B37FEB'];
+// Палитра в стиле Google Sheets (контрастная на тёмном фоне)
+const YEAR_COLORS = [
+  '#EA4335', // 2021 — красный
+  '#FBBC04', // 2022 — жёлтый
+  '#34A853', // 2023 — зелёный
+  '#4285F4', // 2024 — синий
+  '#A142F4', // 2025 — фиолетовый
+  '#FF6D01', // 2026 — оранжевый
+  '#46BDC6',
+  '#7CB342',
+  '#F06292',
+  '#BA68C8',
+  '#FF8A65',
+  '#90A4AE'
+];
 
 // ==== Helpers ====
 function ensureExpenses() {
@@ -117,6 +131,10 @@ function fmt(n) {
   return Math.round(n).toLocaleString('ru-RU');
 }
 
+function fmtAxis(n) {
+  return Math.round(Number(n) || 0).toLocaleString('ru-RU') + ' ₽';
+}
+
 function fmtNum(n) {
   return Math.round(Number(n) || 0).toLocaleString('ru-RU');
 }
@@ -137,6 +155,7 @@ function closeModal(id) {
   if (el) el.classList.remove('active');
 }
 
+// Безопасный парсер формул: + - * / ( )
 function parseFormula(input) {
   if (input == null) return 0;
   let s = String(input).trim();
@@ -227,24 +246,21 @@ function yearColor(year) {
   return YEAR_COLORS[idx];
 }
 
-function niceMax(v) {
-  if (v <= 0) return 1;
-  const exp = Math.floor(Math.log10(v));
-  const base = Math.pow(10, exp);
-  const n = v / base;
-  let nice;
-  if (n <= 1) nice = 1;
-  else if (n <= 2) nice = 2;
-  else if (n <= 5) nice = 5;
-  else nice = 10;
-  return nice * base;
-}
-
-function fmtShort(n) {
-  if (n === 0) return '0';
-  if (n >= 1e6) return (n / 1e6).toFixed(1).replace('.0','') + 'M';
-  if (n >= 1e3) return (n / 1e3).toFixed(0) + 'k';
-  return Math.round(n).toString();
+// Красивая шкала Y с "круглыми" шагами (1, 2, 2.5, 5 × 10^n)
+function niceScale(maxVal) {
+  if (maxVal <= 0) return { max: 100, step: 25 };
+  const rough = maxVal / 5;
+  const pow = Math.pow(10, Math.floor(Math.log10(rough)));
+  const frac = rough / pow;
+  let niceFrac;
+  if (frac <= 1) niceFrac = 1;
+  else if (frac <= 2) niceFrac = 2;
+  else if (frac <= 2.5) niceFrac = 2.5;
+  else if (frac <= 5) niceFrac = 5;
+  else niceFrac = 10;
+  const step = niceFrac * pow;
+  const max = Math.ceil(maxVal / step) * step;
+  return { max, step };
 }
 
 // ==== Chart state ====
@@ -296,9 +312,10 @@ function initChartTooltip() {
   });
 }
 
+// ==== Bar chart ====
 function renderBarChart(container, years) {
-  const W = 800, H = 320;
-  const padL = 60, padR = 20, padT = 20, padB = 40;
+  const W = 800, H = 340;
+  const padL = 75, padR = 20, padT = 20, padB = 45;
   const plotW = W - padL - padR;
   const plotH = H - padT - padB;
   const baseY = padT + plotH;
@@ -310,19 +327,19 @@ function renderBarChart(container, years) {
     container.innerHTML = '<div class="chart-empty">Нет данных для отображения</div>';
     return;
   }
-  const maxRound = niceMax(maxVal);
+  const { max: maxRound, step } = niceScale(maxVal);
 
   const groupW = plotW / 12;
   const barCount = data.length;
 
   let svg = `<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg">`;
 
-  const steps = 4;
-  for (let i = 0; i <= steps; i++) {
-    const val = (maxRound / steps) * i;
+  const ticks = Math.round(maxRound / step);
+  for (let i = 0; i <= ticks; i++) {
+    const val = step * i;
     const y = baseY - (val / maxRound) * plotH;
     svg += `<line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="#2a2a4a" stroke-width="1" />`;
-    svg += `<text x="${padL - 8}" y="${y + 4}" fill="#666" font-size="11" text-anchor="end">${fmtShort(val)}</text>`;
+    svg += `<text x="${padL - 8}" y="${y + 4}" fill="#888" font-size="11" text-anchor="end">${fmtAxis(val)}</text>`;
   }
 
   data.forEach((d, idx) => {
@@ -346,16 +363,17 @@ function renderBarChart(container, years) {
 
   MONTH_SHORT.forEach((lbl, i) => {
     const x = padL + i * groupW + groupW / 2;
-    svg += `<text x="${x}" y="${H - 12}" fill="#888" font-size="12" text-anchor="middle">${lbl}</text>`;
+    svg += `<text x="${x}" y="${H - 15}" fill="#888" font-size="12" text-anchor="middle">${lbl}</text>`;
   });
 
   svg += '</svg>';
   container.innerHTML = svg;
 }
 
+// ==== Cumulative chart (сглаживание Catmull-Rom как в Google Sheets) ====
 function renderCumulativeChart(container, years) {
-  const W = 800, H = 320;
-  const padL = 60, padR = 20, padT = 20, padB = 40;
+  const W = 800, H = 340;
+  const padL = 75, padR = 20, padT = 20, padB = 45;
   const plotW = W - padL - padR;
   const plotH = H - padT - padB;
   const baseY = padT + plotH;
@@ -367,46 +385,65 @@ function renderCumulativeChart(container, years) {
     container.innerHTML = '<div class="chart-empty">Нет данных для отображения</div>';
     return;
   }
-  const maxRound = niceMax(maxVal);
+  const { max: maxRound, step } = niceScale(maxVal);
 
   let svg = `<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg">`;
 
-  const steps = 4;
-  for (let i = 0; i <= steps; i++) {
-    const val = (maxRound / steps) * i;
+  const ticks = Math.round(maxRound / step);
+  for (let i = 0; i <= ticks; i++) {
+    const val = step * i;
     const y = baseY - (val / maxRound) * plotH;
     svg += `<line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="#2a2a4a" stroke-width="1" />`;
-    svg += `<text x="${padL - 8}" y="${y + 4}" fill="#666" font-size="11" text-anchor="end">${fmtShort(val)}</text>`;
+    svg += `<text x="${padL - 8}" y="${y + 4}" fill="#888" font-size="11" text-anchor="end">${fmtAxis(val)}</text>`;
   }
 
   const xPos = i => padL + (i / 11) * plotW;
 
   data.forEach(d => {
     const color = yearColor(d.year);
-    const pts = d.values.map((v, i) => ({ x: xPos(i), y: baseY - (maxRound > 0 ? (v / maxRound) * plotH : 0), v }));
+    const pts = d.values.map((v, i) => ({
+      x: xPos(i),
+      y: baseY - (maxRound > 0 ? (v / maxRound) * plotH : 0),
+      v
+    }));
+
+    // Сглаженная кривая Catmull-Rom -> Cubic Bezier
     let path = '';
     if (pts.length > 0) {
       path = `M ${pts[0].x} ${pts[0].y}`;
       for (let i = 0; i < pts.length - 1; i++) {
-        const p0 = pts[i];
-        const p1 = pts[i + 1];
-        const cx1 = p0.x + (p1.x - p0.x) / 3;
-        const cy1 = p0.y;
-        const cx2 = p1.x - (p1.x - p0.x) / 3;
-        const cy2 = p1.y;
-        path += ` C ${cx1} ${cy1}, ${cx2} ${cy2}, ${p1.x} ${p1.y}`;
+        const p0 = pts[i - 1] || pts[i];
+        const p1 = pts[i];
+        const p2 = pts[i + 1];
+        const p3 = pts[i + 2] || p2;
+
+        const cp1x = p1.x + (p2.x - p0.x) / 6;
+        let cp1y = p1.y + (p2.y - p0.y) / 6;
+        const cp2x = p2.x - (p3.x - p1.x) / 6;
+        let cp2y = p2.y - (p3.y - p1.y) / 6;
+
+        // Ограничиваем, чтобы не уходить ниже 0 и выше макс. значения
+        const minY = baseY - plotH;
+        const maxY = baseY;
+        cp1y = Math.max(minY, Math.min(maxY, cp1y));
+        cp2y = Math.max(minY, Math.min(maxY, cp2y));
+
+        path += ` C ${cp1x} ${cp1y}, ${cp2x} ${cp2y}, ${p2.x} ${p2.y}`;
       }
     }
+
     svg += `<path d="${path}" fill="none" stroke="${color}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none" />`;
+
     pts.forEach((p) => {
-      svg += `<circle cx="${p.x}" cy="${p.y}" r="9" fill="transparent" pointer-events="all" data-chart-value="${Math.round(p.v)}" style="cursor:pointer"></circle>`;
-      svg += `<circle cx="${p.x}" cy="${p.y}" r="3" fill="${color}" pointer-events="none" />`;
+      // Большая прозрачная зона для клика + маленькая аккуратная точка
+      svg += `<circle cx="${p.x}" cy="${p.y}" r="10" fill="transparent" pointer-events="all" data-chart-value="${Math.round(p.v)}" style="cursor:pointer"></circle>`;
+      svg += `<circle cx="${p.x}" cy="${p.y}" r="2.5" fill="${color}" pointer-events="none" />`;
     });
   });
 
-  MONTH_SHORT.forEach((lbl, i) => {
+  MONTH_NAMES.forEach((lbl, i) => {
     const x = xPos(i);
-    svg += `<text x="${x}" y="${H - 12}" fill="#888" font-size="12" text-anchor="middle">${lbl}</text>`;
+    svg += `<text x="${x}" y="${H - 15}" fill="#888" font-size="11.5" text-anchor="middle">${lbl}</text>`;
   });
 
   svg += '</svg>';
@@ -601,7 +638,6 @@ export function renderExpensesPage() {
       const toggle = row.querySelector('.year-toggle');
       const wasCollapsed = toggle.classList.contains('collapsed');
 
-      // Свернуть все года
       container.querySelectorAll('.year-row').forEach(yr => {
         yr.querySelector('.year-toggle').classList.add('collapsed');
         const yrYear = yr.dataset.year;
@@ -610,7 +646,6 @@ export function renderExpensesPage() {
         });
       });
 
-      // Если был свёрнут — раскрыть этот
       if (wasCollapsed) {
         toggle.classList.remove('collapsed');
         container.querySelectorAll(`.month-row[data-year="${year}"], .category-header-row[data-year="${year}"]`).forEach(tr => {
