@@ -76,10 +76,11 @@ function aggregateMonth(month) {
   return result;
 }
 
+// «Сумма» теперь без «Разовых»
 function calcSum(agg) {
   return agg.groceries + agg.fastfood + agg.health + agg.home + agg.clothes +
          agg.transport + agg.utilities + agg.internet +
-         agg.cashback + agg.cashback_taxi + agg.one_time;
+         agg.cashback + agg.cashback_taxi;
 }
 
 function calcLMT12(month) {
@@ -109,6 +110,67 @@ function closeModal(id) {
   if (el) el.classList.remove('active');
 }
 
+// Безопасный парсер формул: + - * / ( )
+function parseFormula(input) {
+  if (input == null) return 0;
+  let s = String(input).trim();
+  if (s === '') return 0;
+  s = s.replace(/,/g, '.').replace(/\s+/g, '');
+  if (!/^[0-9+\-*/().]+$/.test(s)) return null;
+
+  let pos = 0;
+
+  function parseExpression() {
+    let value = parseTerm();
+    if (value === null) return null;
+    while (pos < s.length && (s[pos] === '+' || s[pos] === '-')) {
+      const op = s[pos++];
+      const rhs = parseTerm();
+      if (rhs === null) return null;
+      value = op === '+' ? value + rhs : value - rhs;
+    }
+    return value;
+  }
+
+  function parseTerm() {
+    let value = parseFactor();
+    if (value === null) return null;
+    while (pos < s.length && (s[pos] === '*' || s[pos] === '/')) {
+      const op = s[pos++];
+      const rhs = parseFactor();
+      if (rhs === null) return null;
+      if (op === '*') value *= rhs;
+      else {
+        if (rhs === 0) return null;
+        value /= rhs;
+      }
+    }
+    return value;
+  }
+
+  function parseFactor() {
+    if (s[pos] === '+') { pos++; return parseFactor(); }
+    if (s[pos] === '-') { pos++; const v = parseFactor(); return v === null ? null : -v; }
+    if (s[pos] === '(') {
+      pos++;
+      const v = parseExpression();
+      if (v === null) return null;
+      if (s[pos] !== ')') return null;
+      pos++;
+      return v;
+    }
+    let start = pos;
+    while (pos < s.length && /[0-9.]/.test(s[pos])) pos++;
+    if (start === pos) return null;
+    const num = parseFloat(s.slice(start, pos));
+    return isFinite(num) ? num : null;
+  }
+
+  const result = parseExpression();
+  if (result === null || pos !== s.length) return null;
+  return result;
+}
+
 // ==== Render table ====
 export function renderExpensesPage() {
   ensureExpenses();
@@ -121,7 +183,6 @@ export function renderExpensesPage() {
     return;
   }
 
-  // Группировка по годам
   const byYear = {};
   state.expenses.months.forEach(m => {
     if (!byYear[m.year]) byYear[m.year] = [];
@@ -176,7 +237,7 @@ export function renderExpensesPage() {
           <td class="total-cell">${fmt(sum)}</td>
           <td>${fmt(lmt)}</td>
           <td>${fmt(agg.one_time)}</td>
-          <td><button class="btn-icon" onclick="event.stopPropagation(); openMonthDetail('${m.id}')">✏️</button></td>
+          <td><button class="btn-icon" onclick="event.stopPropagation(); openBankPickerForMonth('${m.id}')" title="Добавить банк">+</button></td>
         </tr>
       `;
     });
@@ -208,7 +269,6 @@ export function openAddMonthModal() {
   const now = new Date();
   const curYear = now.getFullYear();
 
-  // Годы: 2020..curYear+1
   yearSel.innerHTML = '';
   for (let y = 2020; y <= curYear + 1; y++) {
     const opt = document.createElement('option');
@@ -218,7 +278,6 @@ export function openAddMonthModal() {
     yearSel.appendChild(opt);
   }
 
-  // Месяцы
   monthSel.innerHTML = '';
   MONTH_NAMES.forEach((name, i) => {
     const opt = document.createElement('option');
@@ -228,31 +287,16 @@ export function openAddMonthModal() {
     monthSel.appendChild(opt);
   });
 
-  // Сетка банков
-  const grid = document.getElementById('addMonthBankGrid');
-  grid.innerHTML = '';
-  BANKS.forEach(bank => {
-    const btn = document.createElement('button');
-    btn.className = 'bank-pick-btn';
-    btn.textContent = bank.name;
-    btn.onclick = () => addMonthWithBank(bank.id);
-    grid.appendChild(btn);
-  });
-
   showModal('addMonthModal');
 }
 
-function addMonthWithBank(bankId) {
+export function saveNewMonthFromModal() {
   const year = parseInt(document.getElementById('addMonthYear').value);
   const month = parseInt(document.getElementById('addMonthMonth').value);
-  const id = monthKey(year, month);
-
   ensureMonth(year, month);
   saveCloudData(true);
   closeModal('addMonthModal');
   renderExpensesPage();
-
-  openBankForm(id, bankId);
 }
 
 // ==== Month detail ====
@@ -278,7 +322,7 @@ export function openMonthDetail(monthId) {
       const bankSum = EXPENSE_CATEGORIES.reduce((s, c) => s + (Number(bankData[c.id]) || 0), 0);
       html += `
         <div class="bank-entry">
-          <div class="bank-info" onclick="openBankForm('${monthId}', '${bankId}')">
+          <div class="bank-info" onclick="openBankForm('${monthId}', '${bankId}', true)">
             <span class="bank-name">${bankName}</span>
             <span class="bank-total">${fmt(bankSum)} ₽</span>
           </div>
@@ -317,12 +361,13 @@ export function deleteBank(monthId, bankId) {
   openMonthDetail(monthId);
 }
 
-// ==== Bank picker (for adding to existing month) ====
+// ==== Bank picker ====
 let pickerMonthId = null;
+let pickerReturnToDetail = false;
 
-export function openBankPickerForCurrentMonth() {
-  if (!currentMonthId) return;
-  pickerMonthId = currentMonthId;
+export function openBankPickerForMonth(monthId, returnToDetail = false) {
+  pickerMonthId = monthId;
+  pickerReturnToDetail = returnToDetail;
 
   const content = document.getElementById('bankPickerContent');
   let html = '<div class="bank-grid">';
@@ -335,22 +380,29 @@ export function openBankPickerForCurrentMonth() {
   showModal('bankPickerModal');
 }
 
+export function openBankPickerForCurrentMonth() {
+  if (!currentMonthId) return;
+  openBankPickerForMonth(currentMonthId, true);
+}
+
 export function pickBankFromModal(bankId) {
   closeModal('bankPickerModal');
   if (!pickerMonthId) return;
-  openBankForm(pickerMonthId, bankId);
+  openBankForm(pickerMonthId, bankId, pickerReturnToDetail);
 }
 
 // ==== Bank form ====
 let editingMonthId = null;
 let editingBankId = null;
+let bankReturnToDetail = false;
 
-export function openBankForm(monthId, bankId) {
+export function openBankForm(monthId, bankId, returnToDetail = false) {
   const m = getMonth(monthId);
   if (!m) return;
 
   editingMonthId = monthId;
   editingBankId = bankId;
+  bankReturnToDetail = returnToDetail;
 
   const bankData = m.banks?.[bankId] || {};
   const bankName = BANKS.find(b => b.id === bankId)?.name || bankId;
@@ -360,10 +412,11 @@ export function openBankForm(monthId, bankId) {
 
   let html = '';
   EXPENSE_CATEGORIES.forEach(cat => {
-    const val = bankData[cat.id] || '';
+    const val = bankData[cat.id];
+    const displayVal = (val === undefined || val === null || val === 0 || val === '') ? '' : val;
     html += `
       <label>${cat.name}</label>
-      <input type="number" step="any" min="0" data-cat="${cat.id}" value="${val || ''}" placeholder="0">
+      <input type="text" inputmode="decimal" data-cat="${cat.id}" value="${displayVal}" placeholder="0">
     `;
     if (cat.hasComment) {
       html += `
@@ -385,11 +438,22 @@ export function saveBankForm() {
 
   const form = document.getElementById('bankFormContent');
   const data = {};
+  let hasError = false;
 
   form.querySelectorAll('input[data-cat]').forEach(inp => {
     const catId = inp.dataset.cat;
-    data[catId] = parseFloat(inp.value) || 0;
+    const raw = inp.value;
+    const val = parseFormula(raw);
+    if (val === null) {
+      const catName = EXPENSE_CATEGORIES.find(c => c.id === catId)?.name || catId;
+      alert(`Некорректная формула в категории "${catName}": ${raw}`);
+      hasError = true;
+      return;
+    }
+    data[catId] = val;
   });
+
+  if (hasError) return;
 
   form.querySelectorAll('input[data-comment]').forEach(inp => {
     data[inp.dataset.comment + '_comment'] = inp.value;
@@ -402,22 +466,37 @@ export function saveBankForm() {
   closeModal('bankFormModal');
   renderExpensesPage();
 
-  // Возвращаемся к деталям месяца
   const returnMonthId = editingMonthId;
+  const returnToDetail = bankReturnToDetail;
   editingMonthId = null;
   editingBankId = null;
-  openMonthDetail(returnMonthId);
+  bankReturnToDetail = false;
+
+  if (returnToDetail) {
+    openMonthDetail(returnMonthId);
+  } else {
+    closeModal('monthDetailModal');
+  }
 }
+
+// Закрытие модальных окон по клику на тёмный фон
+document.querySelectorAll('.modal-overlay').forEach(overlay => {
+  overlay.addEventListener('click', (e) => {
+    if (e.target === overlay) overlay.classList.remove('active');
+  });
+});
 
 // ==== Экспорт в window ====
 if (typeof window !== 'undefined') {
   Object.assign(window, {
     openAddMonthModal,
+    saveNewMonthFromModal,
     openMonthDetail,
     openBankForm,
     saveBankForm,
     deleteCurrentMonth,
     deleteBank,
+    openBankPickerForMonth,
     openBankPickerForCurrentMonth,
     pickBankFromModal,
     closeModal
