@@ -54,20 +54,19 @@ export async function saveCloudData(immediate = false) {
 
   if (!state.isLoaded) {
     if (immediate) alert('Ошибка: Нет связи с облаком. Ваши изменения не сохранены.');
-    return; 
+    return;
   }
 
   const doSave = async () => {
     try {
       const ref = doc(db, 'users', session.currentUser.uid);
-      
-      const dataToSave = { 
+      const dataToSave = {
         categories: state.categories,
         assets: state.assets,
         rates: state.rates,
-        prevRates: state.prevRates
+        prevRates: state.prevRates,
+        expenses: state.expenses
       };
-      
       await setDoc(ref, dataToSave, { merge: true });
       console.log('Сохранено в Firebase');
     } catch (e) {
@@ -92,7 +91,7 @@ export async function loadCloudData() {
     ensureInitialCategories();
     render();
     setStatus('Ошибка: Нет соединения с Firebase.', 'error');
-    window.dispatchEvent(new Event('financeDataLoaded')); 
+    window.dispatchEvent(new Event('financeDataLoaded'));
     return;
   }
 
@@ -100,7 +99,7 @@ export async function loadCloudData() {
   try {
     const ref = doc(db, 'users', session.currentUser.uid);
     const snap = await getDocFromServer(ref);
-    
+
     if (snap.exists()) {
       const cloud = snap.data();
       if (cloud.categories?.length || cloud.assets?.length) {
@@ -108,36 +107,36 @@ export async function loadCloudData() {
         state.assets = cloud.assets || [];
         state.rates = cloud.rates || { USD: null, CNY: null };
         state.prevRates = cloud.prevRates || { USD: null, CNY: null };
-        state.lastPrices = {}; 
+        state.lastPrices = {};
       }
+      state.expenses = cloud.expenses || { months: [] };
     } else {
       ensureInitialCategories();
     }
-    
-    state.isLoaded = true; 
+
+    state.isLoaded = true;
     render();
     setStatus('Данные загружены. Загрузка котировок...');
-    
+
     if (!snap.exists() || (!snap.data()?.categories?.length && !snap.data()?.assets?.length)) {
-       await saveCloudData(true);
+      await saveCloudData(true);
     }
   } catch (e) {
-    state.isLoaded = false; 
+    state.isLoaded = false;
     const code = (e.code || '').toString().toLowerCase();
     const msg = (e.message || '').toLowerCase();
     const isNetwork = code === 'unavailable' || code === 'deadline-exceeded' || msg.includes('offline') || msg.includes('network') || msg.includes('failed to get document');
-    
+
     if (isNetwork) {
       setStatus('❌ ОШИБКА: Нет доступа к Firebase. Включите VPN.', 'error');
     } else {
       setStatus('Ошибка синхронизации: ' + (e.code || e.message), 'error');
     }
-    
+
     ensureInitialCategories();
     render();
   }
-  
-  // Даем сигнал на загрузку цен
+
   window.dispatchEvent(new Event('financeDataLoaded'));
 }
 
@@ -149,17 +148,16 @@ export function initAuthListener() {
     if (user) {
       document.getElementById('authScreen').classList.add('hidden');
       document.getElementById('appScreen').classList.remove('hidden');
-      // Экран загрузки (loadingScreen) мы здесь НЕ СКРЫВАЕМ! 
-      // Он закроется только в moex.js после загрузки всех цен.
       await loadCloudData();
     } else {
       document.getElementById('authScreen').classList.remove('hidden');
       document.getElementById('appScreen').classList.add('hidden');
-      if (loadingScreen) loadingScreen.classList.add('hidden'); // Показываем экран входа
-      
+      if (loadingScreen) loadingScreen.classList.add('hidden');
+
       state.categories = [];
       state.assets = [];
       state.lastPrices = {};
+      state.expenses = { months: [] };
       state.isLoaded = false;
     }
   });
