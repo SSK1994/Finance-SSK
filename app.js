@@ -22,8 +22,7 @@ window.switchTab = function(tab) {
     portfolioPage.classList.add('hidden');
     expensesPage.classList.remove('hidden');
     renderExpensesPage();
-    const ls = document.getElementById('loadingScreen');
-    if (ls) ls.classList.add('hidden');
+    // loadingScreen здесь НЕ скрываем — он скроется сам после загрузки данных из Firebase
   } else {
     portfolioPage.classList.remove('hidden');
     expensesPage.classList.add('hidden');
@@ -53,7 +52,6 @@ window.addEventListener('financeDataLoaded', () => {
   }, 100);
 });
 
-// Начальная вкладка по хэшу
 const initialHash = (location.hash || '').replace('#', '');
 if (initialHash === 'expenses') {
   switchTab('expenses');
