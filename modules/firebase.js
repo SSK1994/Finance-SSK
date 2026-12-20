@@ -86,11 +86,17 @@ export async function saveCloudData(immediate = false) {
 export async function loadCloudData() {
   if (!session.currentUser) return;
 
+  const hideLoading = () => {
+    const ls = document.getElementById('loadingScreen');
+    if (ls) ls.classList.add('hidden');
+  };
+
   if (!db) {
     state.isLoaded = false;
     ensureInitialCategories();
     render();
     setStatus('Ошибка: Нет соединения с Firebase.', 'error');
+    hideLoading();
     window.dispatchEvent(new Event('financeDataLoaded'));
     return;
   }
@@ -116,6 +122,7 @@ export async function loadCloudData() {
 
     state.isLoaded = true;
     render();
+    hideLoading(); // <-- скрываем глобальный лоадер сразу после данных из Firebase
     setStatus('Данные загружены. Загрузка котировок...');
 
     if (!snap.exists() || (!snap.data()?.categories?.length && !snap.data()?.assets?.length)) {
@@ -135,6 +142,7 @@ export async function loadCloudData() {
 
     ensureInitialCategories();
     render();
+    hideLoading();
   }
 
   window.dispatchEvent(new Event('financeDataLoaded'));
