@@ -826,11 +826,25 @@ export function openMonthDetail(monthId) {
 
   const content = document.getElementById('monthDetailContent');
   const bankIds = Object.keys(m.banks || {});
+  const capitalTotal = calcCapital(m);
 
+  let html = '';
+
+  // Строка «Капитал» — редактируется по клику
+  html += `
+    <div class="bank-entry capital-entry">
+      <div class="bank-info" onclick="openAccountsFormForCurrentMonth()">
+        <span class="bank-name">💰 Капитал (счета)</span>
+        <span class="bank-total">${capitalTotal ? fmt(capitalTotal) + ' ₽' : '0 ₽'}</span>
+      </div>
+      ${capitalTotal ? `<button class="btn-icon delete-bank-btn" onclick="deleteCapital('${monthId}')" title="Очистить капитал">🗑️</button>` : ''}
+    </div>
+  `;
+
+  // Строки банков (траты)
   if (bankIds.length === 0) {
-    content.innerHTML = '<div class="empty-state">Пока нет данных. Нажмите «Добавить траты» или «Добавить Активы».</div>';
+    html += '<div class="empty-state" style="padding: 12px 0;">Траты не внесены</div>';
   } else {
-    let html = '';
     bankIds.forEach(bankId => {
       const bankData = m.banks[bankId];
       const bankName = BANKS.find(b => b.id === bankId)?.name || bankId;
@@ -845,9 +859,20 @@ export function openMonthDetail(monthId) {
         </div>
       `;
     });
-    content.innerHTML = html;
   }
+
+  content.innerHTML = html;
   showModal('monthDetailModal');
+}
+
+export function deleteCapital(monthId) {
+  const m = getMonth(monthId);
+  if (!m) return;
+  if (!confirm('Очистить капитал за этот месяц?')) return;
+  m.accounts = {};
+  saveCloudData(true);
+  renderExpensesPage();
+  openMonthDetail(monthId);
 }
 
 export function clearCurrentMonth() {
@@ -1057,6 +1082,7 @@ if (typeof window !== 'undefined') {
     openBankForm,
     saveBankForm,
     clearCurrentMonth,
+    deleteCapital,
     deleteBank,
     openBankPickerForMonth,
     openBankPickerForCurrentMonth,
