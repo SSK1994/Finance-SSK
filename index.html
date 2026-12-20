@@ -10,7 +10,6 @@
 </head>
 <body>
 
-  <!-- Экран загрузки (висит до полной готовности данных) -->
   <div id="loadingScreen">
     <img src="favicon.svg" alt="Загрузка" style="width: 64px; height: 64px; border-radius: 50%; animation: pulse 1.5s infinite;">
     <div class="loading-text" id="loadingText">Загрузка<span class="loading-dots"></span></div>
@@ -35,26 +34,38 @@
 
   <div id="appScreen" class="hidden">
     <div class="topbar">
-      <h1>
-        <img src="favicon.svg" style="height: 32px; width: 32px; border-radius: 50%;">
-        Мои активы
-      </h1>
+      <img src="favicon.svg" class="logo">
+      <div class="tab-nav">
+        <button class="nav-tab active" data-tab="portfolio" onclick="switchTab('portfolio')">Мои активы</button>
+        <button class="nav-tab" data-tab="expenses" onclick="switchTab('expenses')">Траты</button>
+      </div>
     </div>
 
-    <div class="summary">
-      <div class="summary-label">Общая стоимость</div>
-      <div class="total" id="totalValue">— ₽</div>
-      <div class="summary-label" style="margin-top:14px;">Изменение за день</div>
-      <div class="change" id="dailyChange">—</div>
-      <div class="rates" id="ratesInfo"></div>
-      <div class="status" id="statusText">Данные загружаются...</div>
+    <!-- СТРАНИЦА «МОИ АКТИВЫ» -->
+    <div id="portfolioPage">
+      <div class="summary">
+        <div class="summary-label">Общая стоимость</div>
+        <div class="total" id="totalValue">— ₽</div>
+        <div class="summary-label" style="margin-top:14px;">Изменение за день</div>
+        <div class="change" id="dailyChange">—</div>
+        <div class="rates" id="ratesInfo"></div>
+        <div class="status" id="statusText">Данные загружаются...</div>
+      </div>
+      <div class="pie-chart-box" id="pieChartContainer"></div>
+      <div id="categoriesContainer"></div>
     </div>
 
-    <div class="pie-chart-box" id="pieChartContainer"></div>
-
-    <div id="categoriesContainer"></div>
+    <!-- СТРАНИЦА «ТРАТЫ» -->
+    <div id="expensesPage" class="hidden">
+      <div class="pie-chart-box">
+        <div class="empty-chart">График появится позже</div>
+      </div>
+      <button class="btn" onclick="openAddMonthModal()" style="margin-bottom: 16px;">➕ Добавить новый месяц</button>
+      <div id="expensesContainer"></div>
+    </div>
   </div>
 
+  <!-- Модалки портфеля -->
   <div class="modal-overlay" id="categoryModal">
     <div class="modal">
       <h3>Новый класс активов</h3>
@@ -80,17 +91,14 @@
     <div class="modal">
       <h3 id="assetModalTitle">Новый актив</h3>
       <div id="assetCategoryHint" style="font-size:13px;color:#7eb8ff;margin-bottom:8px;"></div>
-
       <label>Название</label>
       <input type="text" id="assetNameInput" placeholder="Например: Сбербанк, Вклад Тинькофф">
-
       <div id="tickerFields">
         <label id="tickerLabel">Тикер / ISIN</label>
         <input type="text" id="assetTickerInput" placeholder="SBER, SU26238RMFS4...">
         <label>Количество</label>
         <input type="number" id="assetQtyInput" placeholder="10" step="any" min="0">
       </div>
-
       <div id="currencyBondFields" class="hidden">
         <label>Валюта номинала</label>
         <select id="assetBondCurrencySelect">
@@ -100,10 +108,57 @@
         <label>Номинал</label>
         <input type="number" id="assetFaceValueInput" placeholder="1000" step="any" min="0">
       </div>
-
       <div class="modal-actions">
         <button class="btn btn-secondary" onclick="closeAssetModal()">Отмена</button>
         <button class="btn" onclick="saveAsset()">Сохранить</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Модалки расходов -->
+  <div class="modal-overlay" id="addMonthModal">
+    <div class="modal">
+      <h3>Добавить месяц</h3>
+      <label>Год</label>
+      <select id="addMonthYear"></select>
+      <label>Месяц</label>
+      <select id="addMonthMonth"></select>
+      <label>Выберите банк / способ оплаты</label>
+      <div id="addMonthBankGrid" class="bank-grid"></div>
+      <div class="modal-actions">
+        <button class="btn btn-secondary" onclick="closeModal('addMonthModal')">Отмена</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-overlay" id="monthDetailModal">
+    <div class="modal">
+      <h3 id="monthDetailTitle"></h3>
+      <div id="monthDetailContent" style="margin: 16px 0;"></div>
+      <div class="modal-actions">
+        <button class="btn btn-secondary" onclick="deleteCurrentMonth()" style="color:#f44336;border-color:#f44336;">Удалить месяц</button>
+        <button class="btn" onclick="openBankPickerForCurrentMonth()">➕ Добавить банк</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-overlay" id="bankPickerModal">
+    <div class="modal">
+      <h3>Выберите банк</h3>
+      <div id="bankPickerContent"></div>
+      <div class="modal-actions">
+        <button class="btn btn-secondary" onclick="closeModal('bankPickerModal')">Отмена</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-overlay" id="bankFormModal">
+    <div class="modal">
+      <h3 id="bankFormTitle"></h3>
+      <div id="bankFormContent"></div>
+      <div class="modal-actions">
+        <button class="btn btn-secondary" onclick="closeModal('bankFormModal')">Отмена</button>
+        <button class="btn" onclick="saveBankForm()">Сохранить</button>
       </div>
     </div>
   </div>
