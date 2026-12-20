@@ -123,8 +123,20 @@ export function calcSum(agg) {
          (agg.cashback + agg.cashback_taxi);
 }
 
+// LMT 12 мес. = сумма за 12 месяцев (включая текущий) / 12,
+// но только если ВСЕ 11 предыдущих месяцев имеют ненулевую «Сумму».
+// Иначе возвращается null — ячейка остаётся пустой.
 export function calcLMT12(month) {
   ensureExpenses();
+
+  for (let i = 1; i <= 11; i++) {
+    const d = new Date(month.year, month.month - 1 - i, 1);
+    const id = monthKey(d.getFullYear(), d.getMonth() + 1);
+    const m = state.expenses.months.find(x => x.id === id);
+    if (!m) return null;
+    if (calcSum(aggregateMonth(m)) === 0) return null;
+  }
+
   let sum = 0;
   for (let i = 0; i < 12; i++) {
     const d = new Date(month.year, month.month - 1 - i, 1);
@@ -193,7 +205,6 @@ export function hideTooltip() {
   if (t) t.style.display = 'none';
 }
 
-// Клик по «пустому» месту — скрыть тултип (по графику и по комментариям не скрываем)
 document.addEventListener('click', (e) => {
   const isChartClick = e.target.closest('#expensesChartContainer') && e.target.closest('[data-chart-value]');
   const isCommentClick = e.target.closest('.one-time-cell') && e.target.closest('.one-time-cell').dataset.comment;
