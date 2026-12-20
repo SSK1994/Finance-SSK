@@ -94,12 +94,14 @@ function aggregateMonth(month) {
   return result;
 }
 
+// «Сумма» = все основные категории минус Кешбэк (Кешбэк + Кэшбэк такси). Разовые не входят!
 function calcSum(agg) {
   return agg.groceries + agg.fastfood + agg.health + agg.home + agg.clothes +
-         agg.transport + agg.utilities + agg.internet + agg.one_time -
+         agg.transport + agg.utilities + agg.internet -
          (agg.cashback + agg.cashback_taxi);
 }
 
+// LMT 12 мес. = сумма за последние 12 месяцев (включая текущий) / 12
 function calcLMT12(month) {
   ensureExpenses();
   let sum = 0;
@@ -109,12 +111,16 @@ function calcLMT12(month) {
     const m = state.expenses.months.find(x => x.id === id);
     if (m) sum += calcSum(aggregateMonth(m));
   }
-  return sum;
+  return sum / 12;
 }
 
 function fmt(n) {
   if (!n) return '';
   return Math.round(n).toLocaleString('ru-RU');
+}
+
+function fmtNum(n) {
+  return Math.round(Number(n) || 0).toLocaleString('ru-RU');
 }
 
 function escapeHtml(str) {
@@ -290,6 +296,9 @@ function renderBarChart(container, years) {
       const y = baseY - h;
       if (val > 0) {
         svg += `<rect x="${x}" y="${y}" width="${Math.max(1, bw)}" height="${h}" fill="${color}" rx="2"></rect>`;
+        const hitW = Math.max(bw, 8);
+        const hitX = x + bw / 2 - hitW / 2;
+        svg += `<rect x="${hitX}" y="${padT}" width="${hitW}" height="${plotH}" fill="transparent" pointer-events="all" style="cursor:pointer"><title>${MONTH_NAMES[mIdx]} ${d.year}: ${fmtNum(val)} ₽</title></rect>`;
       }
     });
   });
@@ -333,7 +342,7 @@ function renderCumulativeChart(container, years) {
 
   data.forEach(d => {
     const color = yearColor(d.year);
-    const pts = d.values.map((v, i) => ({ x: xPos(i), y: baseY - (maxRound > 0 ? (v / maxRound) * plotH : 0) }));
+    const pts = d.values.map((v, i) => ({ x: xPos(i), y: baseY - (maxRound > 0 ? (v / maxRound) * plotH : 0), v }));
     let path = '';
     if (pts.length > 0) {
       path = `M ${pts[0].x} ${pts[0].y}`;
@@ -348,8 +357,9 @@ function renderCumulativeChart(container, years) {
       }
     }
     svg += `<path d="${path}" fill="none" stroke="${color}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />`;
-    pts.forEach(p => {
-      svg += `<circle cx="${p.x}" cy="${p.y}" r="3" fill="${color}" />`;
+    pts.forEach((p, i) => {
+      svg += `<circle cx="${p.x}" cy="${p.y}" r="9" fill="transparent" pointer-events="all" style="cursor:pointer"><title>${MONTH_NAMES[i]} ${d.year}: ${fmtNum(p.v)} ₽</title></circle>`;
+      svg += `<circle cx="${p.x}" cy="${p.y}" r="3" fill="${color}" pointer-events="none" />`;
     });
   });
 
@@ -435,29 +445,31 @@ export function renderExpensesPage() {
   let html = `
     <div class="expenses-table-wrap">
       <table class="expenses-table">
-        <thead>
-          <tr>
-            <th>Период</th>
-            <th>Супермаркеты</th>
-            <th>Фастфуд</th>
-            <th>Здоровье</th>
-            <th>Для дома</th>
-            <th>Одежда</th>
-            <th>Транспорт</th>
-            <th>Коммунальные</th>
-            <th>Интернет</th>
-            <th>Кешбэк</th>
-            <th>Сумма</th>
-            <th>LMT 12 мес.</th>
-            <th>Разовые</th>
-            <th></th>
-          </tr>
-        </thead>
         <tbody>
   `;
 
   years.forEach(year => {
     html += `<tr class="year-row" data-year="${year}"><td colspan="14"><span class="year-toggle collapsed">▼</span> ${year}</td></tr>`;
+
+    // Шапка категорий — внутри года, между годом и первым месяцем (скрыта, пока год свёрнут)
+    html += `
+      <tr class="category-header-row" data-year="${year}" style="display:none">
+        <th style="text-align:left">Период</th>
+        <th>Супермаркеты</th>
+        <th>Фастфуд</th>
+        <th>Здоровье</th>
+        <th>Для дома</th>
+        <th>Одежда</th>
+        <th>Транспорт</th>
+        <th>Коммунальные</th>
+        <th>Интернет</th>
+        <th>Кешбэк</th>
+        <th>Сумма</th>
+        <th>LMT 12 мес.</th>
+        <th>Разовые</th>
+        <th></th>
+      </tr>
+    `;
 
     const yearMonths = byYear[year].sort((a, b) => a.month - b.month);
     yearMonths.forEach(m => {
@@ -465,7 +477,6 @@ export function renderExpensesPage() {
       const sum = calcSum(agg);
       const lmt = calcLMT12(m);
 
-      // Собираем комментарии к разовым
       const commentParts = [];
       Object.entries(m.banks || {}).forEach(([bankId, bankData]) => {
         const txt = (bankData.one_time_comment || '').trim();
@@ -480,7 +491,7 @@ export function renderExpensesPage() {
 
       html += `
         <tr class="month-row" data-month-id="${m.id}" data-year="${year}" style="display:none">
-          <td>${MONTH_NAMES[m.month - 1]} ${m.year}</td>
+          <td>${MONTH_NAMES[m.month - 1]}</td>
           <td>${fmt(agg.groceries)}</td>
           <td>${fmt(agg.fastfood)}</td>
           <td>${fmt(agg.health)}</td>
@@ -508,8 +519,8 @@ export function renderExpensesPage() {
       const year = row.dataset.year;
       const toggle = row.querySelector('.year-toggle');
       const collapsed = toggle.classList.toggle('collapsed');
-      container.querySelectorAll(`.month-row[data-year="${year}"]`).forEach(mr => {
-        mr.style.display = collapsed ? 'none' : '';
+      container.querySelectorAll(`.month-row[data-year="${year}"], .category-header-row[data-year="${year}"]`).forEach(tr => {
+        tr.style.display = collapsed ? 'none' : '';
       });
     });
   });
@@ -540,7 +551,6 @@ export function addNextMonth() {
   saveCloudData(true);
   renderExpensesPage();
 
-  // Автоматически раскрываем год нового месяца и прокручиваем к нему
   setTimeout(() => {
     const row = document.querySelector(`.year-row[data-year="${y}"]`);
     if (row) {
