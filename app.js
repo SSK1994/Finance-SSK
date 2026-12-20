@@ -22,10 +22,10 @@ window.switchTab = function(tab) {
     portfolioPage.classList.add('hidden');
     expensesPage.classList.remove('hidden');
     renderExpensesPage();
-    // loadingScreen здесь НЕ скрываем — он скроется сам после загрузки данных из Firebase
   } else {
     portfolioPage.classList.remove('hidden');
     expensesPage.classList.add('hidden');
+    render(); // обновляет строку «мес. трат» после редактирования расходов
   }
 
   try {
