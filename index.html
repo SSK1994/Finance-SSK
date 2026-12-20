@@ -123,10 +123,9 @@
       <select id="addMonthYear"></select>
       <label>Месяц</label>
       <select id="addMonthMonth"></select>
-      <label>Выберите банк / способ оплаты</label>
-      <div id="addMonthBankGrid" class="bank-grid"></div>
       <div class="modal-actions">
         <button class="btn btn-secondary" onclick="closeModal('addMonthModal')">Отмена</button>
+        <button class="btn" onclick="saveNewMonthFromModal()">Создать</button>
       </div>
     </div>
   </div>
@@ -136,6 +135,7 @@
       <h3 id="monthDetailTitle"></h3>
       <div id="monthDetailContent" style="margin: 16px 0;"></div>
       <div class="modal-actions">
+        <button class="btn btn-secondary" onclick="closeModal('monthDetailModal')">Закрыть</button>
         <button class="btn btn-secondary" onclick="deleteCurrentMonth()" style="color:#f44336;border-color:#f44336;">Удалить месяц</button>
         <button class="btn" onclick="openBankPickerForCurrentMonth()">➕ Добавить банк</button>
       </div>
