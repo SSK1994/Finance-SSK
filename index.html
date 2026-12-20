@@ -60,7 +60,9 @@
       <div class="pie-chart-box" id="expensesChartBox">
         <div class="chart-toggle">
           <button class="chart-tab active" data-chart="monthly" onclick="switchExpensesChart('monthly')">Траты по месяцам</button>
-          <button class="chart-tab" data-chart="cumulative" onclick="switchExpensesChart('cumulative')">Накопленные траты с начала года</button>
+          <button class="chart-tab" data-chart="cumulative" onclick="switchExpensesChart('cumulative')">Накопленные траты</button>
+          <button class="chart-tab" data-chart="capital_rub" onclick="switchExpensesChart('capital_rub')">Капитал (₽)</button>
+          <button class="chart-tab" data-chart="capital_expenses" onclick="switchExpensesChart('capital_expenses')">Капитал (мес. трат)</button>
         </div>
         <div id="expensesChartContainer"></div>
         <div id="expensesChartLegend" class="chart-legend"></div>
@@ -125,9 +127,9 @@
       <h3 id="monthDetailTitle"></h3>
       <div id="monthDetailContent" style="margin: 16px 0;"></div>
       <div class="modal-actions">
-        <button class="btn btn-secondary" onclick="closeModal('monthDetailModal')">Закрыть</button>
-        <button class="btn btn-secondary" onclick="deleteCurrentMonth()" style="color:#f44336;border-color:#f44336;">Удалить месяц</button>
-        <button class="btn" onclick="openBankPickerForCurrentMonth()">➕ Добавить банк</button>
+        <button class="btn btn-secondary" onclick="clearCurrentMonth()" style="color:#f44336;border-color:#f44336;">Очистить месяц</button>
+        <button class="btn" onclick="openBankPickerForCurrentMonth()">➕ Добавить траты</button>
+        <button class="btn btn-secondary" onclick="openAccountsFormForCurrentMonth()">💰 Добавить Активы</button>
       </div>
     </div>
   </div>
@@ -149,6 +151,17 @@
       <div class="modal-actions">
         <button class="btn btn-secondary" onclick="closeModal('bankFormModal')">Отмена</button>
         <button class="btn" onclick="saveBankForm()">Сохранить</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-overlay" id="accountsModal">
+    <div class="modal">
+      <h3 id="accountsModalTitle">Активы на счетах</h3>
+      <div id="accountsModalContent"></div>
+      <div class="modal-actions">
+        <button class="btn btn-secondary" onclick="closeModal('accountsModal')">Отмена</button>
+        <button class="btn" onclick="saveAccountsForm()">Сохранить</button>
       </div>
     </div>
   </div>
