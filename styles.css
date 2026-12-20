@@ -117,6 +117,22 @@ h1 { font-size: 24px; margin-bottom: 16px; color: #fff; }
 .legend-pct { color: #7eb8ff; font-size: 12px; min-width: 48px; text-align: right; white-space: nowrap; }
 .empty-chart { color: #666; text-align: center; padding: 20px; font-size: 14px; }
 
+/* ========== ГРАФИКИ ТРАТ ========== */
+.chart-toggle { display: flex; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; }
+.chart-tab { background: none; border: none; color: #888; font-size: 14px; font-weight: 600; cursor: pointer; padding: 6px 14px; border-radius: 999px; transition: color 0.15s, background 0.15s; }
+.chart-tab:hover { color: #fff; background: #1e2a4a; }
+.chart-tab.active { color: #fff; background: #2a3a6a; }
+
+#expensesChartContainer { width: 100%; }
+#expensesChartContainer svg { width: 100%; height: auto; display: block; }
+
+.chart-legend { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 10px; justify-content: center; }
+.chart-legend-item { display: flex; align-items: center; gap: 6px; font-size: 13px; cursor: pointer; user-select: none; padding: 4px 8px; border-radius: 6px; transition: opacity 0.15s; }
+.chart-legend-item:hover { background: #1e2a4a; }
+.chart-legend-item.disabled { opacity: 0.35; }
+.chart-legend-color { width: 14px; height: 14px; border-radius: 3px; flex-shrink: 0; }
+.chart-empty { color: #666; text-align: center; padding: 40px 20px; font-size: 14px; }
+
 /* ========== ТРАТЫ ========== */
 .expenses-table-wrap { overflow-x: auto; background: #1a1a2e; border-radius: 12px; border: 1px solid #2a2a4a; margin-bottom: 16px; }
 .expenses-table { width: 100%; border-collapse: collapse; font-size: 13px; }
@@ -132,6 +148,10 @@ h1 { font-size: 24px; margin-bottom: 16px; color: #fff; }
 .year-toggle { display: inline-block; transition: transform 0.2s; margin-right: 8px; color: #888; }
 .year-toggle.collapsed { transform: rotate(-90deg); }
 .empty-state { text-align: center; color: #666; padding: 40px 20px; font-size: 14px; }
+
+.add-month-row td { padding: 12px 8px; text-align: center; }
+.btn-plus-row { width: 36px; height: 36px; border-radius: 50%; background: #2a3a6a; color: #7eb8ff; border: 1px solid #3a4a8a; font-size: 22px; line-height: 1; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; padding: 0; transition: background 0.2s; }
+.btn-plus-row:hover { background: #3a4a8a; color: #fff; }
 
 .bank-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-top: 8px; }
 .bank-pick-btn { background: #16213e; color: #7eb8ff; border: 1px solid #2a3a6a; border-radius: 10px; padding: 12px 8px; cursor: pointer; font-size: 13px; font-weight: 600; transition: background 0.15s; }
