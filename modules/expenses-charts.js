@@ -297,7 +297,7 @@ function getCapitalData(mode) {
     let val = cap;
     if (mode === 'capital_expenses') {
       const lmt = calcLMT12(m);
-      if (lmt === 0) return;
+      if (!lmt) return; // LMT не определён (мало истории) — пропускаем точку
       val = cap / lmt;
     }
     points.push({
