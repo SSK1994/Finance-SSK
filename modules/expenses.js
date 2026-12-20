@@ -85,7 +85,7 @@ function ensureMonth(year, month) {
 
 function ensureAllMonths() {
   let added = false;
-  for (let y = 2021; y <= 2026; y++) {
+  for (let y = 2021; y <= 2027; y++) {
     for (let m = 1; m <= 12; m++) {
       const id = monthKey(y, m);
       let existing = state.expenses.months.find(x => x.id === id);
@@ -276,13 +276,24 @@ function getYearMonthlyTotals(year) {
   }
   return arr;
 }
-function getYearCumulative(year) {
+
+// НОВОЕ: накопленные траты только до последнего месяца с ненулевой «Суммой»
+function getYearCumulativeActive(year) {
   const monthly = getYearMonthlyTotals(year);
+  let lastIdx = -1;
+  for (let i = 11; i >= 0; i--) {
+    if (monthly[i] > 0) { lastIdx = i; break; }
+  }
+  if (lastIdx < 0) return [];
   const cum = [];
   let s = 0;
-  monthly.forEach(v => { s += v; cum.push(s); });
+  for (let i = 0; i <= lastIdx; i++) {
+    s += monthly[i];
+    cum.push(s);
+  }
   return cum;
 }
+
 function yearColor(year) {
   const idx = (((year - 2021) % YEAR_COLORS.length) + YEAR_COLORS.length) % YEAR_COLORS.length;
   return YEAR_COLORS[idx];
@@ -301,6 +312,46 @@ function niceScale(maxVal) {
   const step = niceFrac * pow;
   const max = Math.ceil(maxVal / step) * step;
   return { max, step };
+}
+
+// НОВОЕ: шкала от минимума до максимума
+function niceScaleRange(minVal, maxVal) {
+  if (!isFinite(minVal)) minVal = 0;
+  if (!isFinite(maxVal)) maxVal = 100;
+  let span = maxVal - minVal;
+  if (span <= 0) {
+    const base = Math.max(Math.abs(maxVal), 1);
+    span = base * 0.1;
+    minVal = maxVal - span / 2;
+    maxVal = maxVal + span / 2;
+  }
+  const rough = span / 5;
+  const pow = Math.pow(10, Math.floor(Math.log10(rough)));
+  const frac = rough / pow;
+  let niceFrac;
+  if (frac <= 1) niceFrac = 1;
+  else if (frac <= 2) niceFrac = 2;
+  else if (frac <= 2.5) niceFrac = 2.5;
+  else if (frac <= 5) niceFrac = 5;
+  else niceFrac = 10;
+  const step = niceFrac * pow;
+  const min = Math.floor(minVal / step) * step;
+  const max = Math.ceil(maxVal / step) * step;
+  return { min, max, step };
+}
+
+function formatMoneyAxis(v) {
+  const abs = Math.abs(v);
+  if (abs >= 1e6) return (v / 1e6).toFixed(1).replace('.0', '').replace('.', ',') + ' млн ₽';
+  if (abs >= 1e3) return (v / 1e3).toFixed(0).replace('.0', '') + ' тыс ₽';
+  return Math.round(v).toLocaleString('ru-RU') + ' ₽';
+}
+
+function formatMonthsAxis(v, step) {
+  const abs = Math.abs(v);
+  if (abs >= 1e6) return (v / 1e6).toFixed(1).replace('.0', '').replace('.', ',') + ' млн мес.';
+  if (step < 1) return v.toLocaleString('ru-RU', { maximumFractionDigits: 1 }) + ' мес.';
+  return Math.round(v).toLocaleString('ru-RU') + ' мес.';
 }
 
 // ==== Chart state ====
@@ -402,7 +453,7 @@ function renderBarChart(container, years) {
   container.innerHTML = svg;
 }
 
-// ==== Cumulative chart ====
+// ==== Cumulative chart (только до последнего ненулевого месяца) ====
 function renderCumulativeChart(container, years) {
   const W = 800, H = 340;
   const padL = 75, padR = 20, padT = 20, padB = 45;
@@ -410,7 +461,9 @@ function renderCumulativeChart(container, years) {
   const plotH = H - padT - padB;
   const baseY = padT + plotH;
 
-  const data = years.map(y => ({ year: y, values: getYearCumulative(y) }));
+  const data = years.map(y => ({ year: y, values: getYearCumulativeActive(y) }))
+    .filter(d => d.values.length > 0);
+
   let maxVal = 0;
   data.forEach(d => d.values.forEach(v => { if (v > maxVal) maxVal = v; }));
   if (maxVal <= 0) {
@@ -505,15 +558,18 @@ function renderCapitalChart(container, mode) {
     return;
   }
 
-  const W = 800, H = 340;
-  const padL = 75, padR = 20, padT = 20, padB = 45;
+  const W = 800, H = 360;
+  const padL = 85, padR = 20, padT = 20, padB = 60;
   const plotW = W - padL - padR;
   const plotH = H - padT - padB;
   const baseY = padT + plotH;
 
-  let maxVal = 0;
-  points.forEach(p => { if (p.value > maxVal) maxVal = p.value; });
-  const { max: maxRound, step } = niceScale(maxVal);
+  let minVal = Infinity, maxVal = -Infinity;
+  points.forEach(p => {
+    if (p.value < minVal) minVal = p.value;
+    if (p.value > maxVal) maxVal = p.value;
+  });
+  const { min: minRound, max: maxRound, step } = niceScaleRange(minVal, maxVal);
 
   const minMonth = points[0].monthIndex;
   const maxMonth = points[points.length - 1].monthIndex;
@@ -522,7 +578,7 @@ function renderCapitalChart(container, mode) {
 
   const pts = points.map(p => ({
     x: xPos(p.monthIndex),
-    y: baseY - (maxRound > 0 ? (p.value / maxRound) * plotH : 0),
+    y: baseY - (maxRound > minRound ? ((p.value - minRound) / (maxRound - minRound)) * plotH : 0),
     value: p.value,
     year: p.year,
     month: p.month,
@@ -533,15 +589,15 @@ function renderCapitalChart(container, mode) {
 
   let svg = `<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg">`;
 
-  const ticks = Math.round(maxRound / step);
+  const ticks = Math.max(1, Math.round((maxRound - minRound) / step));
   for (let i = 0; i <= ticks; i++) {
-    const val = step * i;
-    const y = baseY - (val / maxRound) * plotH;
+    const val = minRound + step * i;
+    const y = baseY - (maxRound > minRound ? ((val - minRound) / (maxRound - minRound)) * plotH : 0);
     let label;
     if (mode === 'capital_expenses') {
-      label = (Math.round(val * 10) / 10).toLocaleString('ru-RU') + ' мес.';
+      label = formatMonthsAxis(val, step);
     } else {
-      label = fmtAxis(val);
+      label = formatMoneyAxis(val);
     }
     svg += `<line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="#2a2a4a" stroke-width="1" />`;
     svg += `<text x="${padL - 8}" y="${y + 4}" fill="#888" font-size="11" text-anchor="end">${label}</text>`;
@@ -580,13 +636,23 @@ function renderCapitalChart(container, mode) {
     svg += `<circle cx="${p.x}" cy="${p.y}" r="2.5" fill="${color}" pointer-events="none" />`;
   });
 
-  // Подписи оси X — года (на первом месяце каждого года)
-  let lastShownYear = null;
+  // Подписи месяцев для каждой точки
   pts.forEach(p => {
-    if (p.year !== lastShownYear) {
-      svg += `<text x="${p.x}" y="${H - 15}" fill="#888" font-size="12" text-anchor="middle">${p.year}</text>`;
-      lastShownYear = p.year;
-    }
+    svg += `<text x="${p.x}" y="${H - 35}" fill="#888" font-size="10" text-anchor="middle">${MONTH_SHORT[p.month - 1]}</text>`;
+  });
+
+  // Годы — по центру каждого года
+  const byYear = {};
+  pts.forEach(p => {
+    if (!byYear[p.year]) byYear[p.year] = [];
+    byYear[p.year].push(p);
+  });
+  Object.keys(byYear).forEach(year => {
+    const arr = byYear[year];
+    const firstX = Math.min(...arr.map(p => p.x));
+    const lastX = Math.max(...arr.map(p => p.x));
+    const cx = (firstX + lastX) / 2;
+    svg += `<text x="${cx}" y="${H - 12}" fill="#aaa" font-size="12" text-anchor="middle">${year}</text>`;
   });
 
   svg += '</svg>';
@@ -750,7 +816,6 @@ export function renderExpensesPage() {
     });
   });
 
-  html += `<tr class="add-month-row"><td colspan="15"><button class="btn-plus-row" onclick="addNextMonth()" title="Добавить следующий месяц">+</button></td></tr>`;
   html += '</tbody></table></div>';
   container.innerHTML = html;
 
@@ -784,37 +849,6 @@ export function renderExpensesPage() {
   renderExpensesChart();
 }
 
-export function addNextMonth() {
-  ensureExpenses();
-  let max = null;
-  state.expenses.months.forEach(m => {
-    if (!max || m.year > max.year || (m.year === max.year && m.month > max.month)) {
-      max = { year: m.year, month: m.month };
-    }
-  });
-  let y, m;
-  if (!max) { y = 2021; m = 1; }
-  else {
-    y = max.year;
-    m = max.month + 1;
-    if (m > 12) { m = 1; y++; }
-  }
-  ensureMonth(y, m);
-  saveCloudData(true);
-  renderExpensesPage();
-
-  setTimeout(() => {
-    const row = document.querySelector(`.year-row[data-year="${y}"]`);
-    if (row) {
-      const toggle = row.querySelector('.year-toggle');
-      if (toggle && toggle.classList.contains('collapsed')) {
-        row.click();
-      }
-      row.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    }
-  }, 60);
-}
-
 // ==== Month detail ====
 let currentMonthId = null;
 
@@ -830,7 +864,7 @@ export function openMonthDetail(monthId) {
 
   let html = '';
 
-  // Строка «Капитал» — редактируется по клику
+  // Строка «Капитал»
   html += `
     <div class="bank-entry capital-entry">
       <div class="bank-info" onclick="openAccountsFormForCurrentMonth()">
@@ -841,7 +875,6 @@ export function openMonthDetail(monthId) {
     </div>
   `;
 
-  // Строки банков (траты)
   if (bankIds.length === 0) {
     html += '<div class="empty-state" style="padding: 12px 0;">Траты не внесены</div>';
   } else {
@@ -873,20 +906,6 @@ export function deleteCapital(monthId) {
   saveCloudData(true);
   renderExpensesPage();
   openMonthDetail(monthId);
-}
-
-export function clearCurrentMonth() {
-  if (!currentMonthId) return;
-  const m = getMonth(currentMonthId);
-  if (!m) return;
-  if (!confirm(`Очистить все данные месяца ${MONTH_NAMES[m.month - 1]} ${m.year}?`)) return;
-
-  m.banks = {};
-  m.accounts = {};
-  saveCloudData(true);
-  closeModal('monthDetailModal');
-  renderExpensesPage();
-  currentMonthId = null;
 }
 
 export function deleteBank(monthId, bankId) {
@@ -1081,14 +1100,12 @@ if (typeof window !== 'undefined') {
     openMonthDetail,
     openBankForm,
     saveBankForm,
-    clearCurrentMonth,
     deleteCapital,
     deleteBank,
     openBankPickerForMonth,
     openBankPickerForCurrentMonth,
     pickBankFromModal,
     closeModal,
-    addNextMonth,
     switchExpensesChart,
     toggleChartYear,
     showCommentTooltipForCell,
