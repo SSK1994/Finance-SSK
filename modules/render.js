@@ -22,24 +22,61 @@ export function setStatus(t, cls) {
     el.textContent = t;
     el.className = 'status' + (cls ? ' ' + cls : '');
   }
-  
-  // Дублируем текст на экран загрузки
+
   const lt = document.getElementById('loadingText');
   const ls = document.getElementById('loadingScreen');
   if (lt && ls && !ls.classList.contains('hidden')) {
-    const firstLine = t.split('\n')[0]; 
+    const firstLine = t.split('\n')[0];
     lt.innerHTML = firstLine + '<span class="loading-dots"></span>';
   }
 }
 
-// Таймер для подсказки, если загрузка затянулась
 let loadingTimer = null;
 export function startLoadingTimer() {
   if (loadingTimer) clearTimeout(loadingTimer);
   loadingTimer = setTimeout(() => {
     const hint = document.getElementById('loadingHint');
     if (hint) hint.classList.remove('hidden');
-  }, 10000); // Через 10 секунд
+  }, 10000);
+}
+
+// ==== LMT для строки «в мес. трат» на вкладке Активы ====
+function getLatestLMT() {
+  if (!state.expenses || !Array.isArray(state.expenses.months)) return 0;
+  const months = state.expenses.months;
+  if (!months.length) return 0;
+
+  const monthSum = (month) => {
+    if (!month || !month.banks) return 0;
+    let basic = 0, cashback = 0;
+    const basicIds = ['groceries','fastfood','health','home','clothes','transport','utilities','internet'];
+    const cashIds = ['cashback','cashback_taxi'];
+    Object.values(month.banks).forEach(bank => {
+      basicIds.forEach(id => { basic += Number(bank[id]) || 0; });
+      cashIds.forEach(id => { cashback += Number(bank[id]) || 0; });
+    });
+    return basic - cashback;
+  };
+
+  let latest = null;
+  months.forEach(m => {
+    const s = monthSum(m);
+    if (s > 0) {
+      if (!latest || m.year > latest.year || (m.year === latest.year && m.month > latest.month)) {
+        latest = m;
+      }
+    }
+  });
+  if (!latest) return 0;
+
+  let sum = 0;
+  for (let i = 0; i < 12; i++) {
+    const d = new Date(latest.year, latest.month - 1 - i, 1);
+    const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+    const m = months.find(x => x.id === key);
+    if (m) sum += monthSum(m);
+  }
+  return sum / 12;
 }
 
 export function render() {
@@ -47,7 +84,9 @@ export function render() {
   if (!container) return;
   container.innerHTML = '';
 
-  if (state.isUpdatingPrices && state.isLoaded) {
+  const isPriceLoading = state.isUpdatingPrices && state.isLoaded;
+
+  if (isPriceLoading) {
     document.getElementById('totalValue').textContent = 'Загрузка...';
     document.getElementById('dailyChange').textContent = '...';
     document.getElementById('dailyChange').className = 'change';
@@ -57,6 +96,22 @@ export function render() {
     const changeEl = document.getElementById('dailyChange');
     changeEl.textContent = (dailyChange >= 0 ? '▲ +' : '▼ ') + fmtRub(Math.abs(dailyChange));
     changeEl.className = 'change ' + (dailyChange >= 0 ? 'positive' : 'negative');
+  }
+
+  // Строка «в кол-ве месячных трат»
+  const capInExpEl = document.getElementById('capitalInExpenses');
+  if (capInExpEl) {
+    if (isPriceLoading) {
+      capInExpEl.textContent = '';
+    } else {
+      const lmt = getLatestLMT();
+      const { total } = calculateTotals();
+      if (lmt > 0) {
+        capInExpEl.textContent = '≈ ' + (total / lmt).toFixed(1) + ' мес. трат';
+      } else {
+        capInExpEl.textContent = '';
+      }
+    }
   }
 
   document.getElementById('ratesInfo').innerHTML =
@@ -138,7 +193,7 @@ export function toggleCategory(catId) {
 export function renderPieChart() {
   const box = document.getElementById('pieChartContainer');
   if (!box) return;
-  
+
   if (state.isUpdatingPrices && state.isLoaded) {
     box.classList.add('hidden');
     return;
@@ -152,26 +207,26 @@ export function renderPieChart() {
   if (session.activeCategoryId) {
     const cat = state.categories.find(c => c.id === session.activeCategoryId);
     title = cat ? cat.name : 'Класс';
-    
+
     let rawItems = state.assets.filter(a => a.categoryId === session.activeCategoryId)
       .map(a => ({ name: a.name || a.ticker || '—', value: getAssetValue(a) }));
-    
+
     rawItems = rawItems.filter(x => x.value > 0).sort((a, b) => b.value - a.value);
-    
+
     items = rawItems.map((item, i) => ({
       ...item,
       color: CHART_COLORS[i % CHART_COLORS.length]
     }));
   } else {
     title = 'Все классы';
-    
+
     let rawItems = state.categories.map(cat => {
       const sum = state.assets.filter(a => a.categoryId === cat.id).reduce((s, a) => s + getAssetValue(a), 0);
       return { name: cat.name, value: sum, type: getCategoryType(cat) };
     });
-    
+
     rawItems = rawItems.filter(x => x.value > 0).sort((a, b) => b.value - a.value);
-    
+
     items = rawItems.map((item, i) => ({
       ...item,
       color: CATEGORY_COLORS[item.type] || CHART_COLORS[i % CHART_COLORS.length]
@@ -214,7 +269,7 @@ export function renderPieChart() {
       <span class="legend-pct">${pct}%</span>
     </div>`;
   }).join('');
-  
+
   box.innerHTML = `
     <div class="pie-chart-title">Распределение: <b>${title}</b> · Всего: <b>${fmtRubCompact(total)}</b></div>
     <div class="pie-chart-body">
