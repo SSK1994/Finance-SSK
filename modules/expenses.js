@@ -122,6 +122,9 @@ function fmt(n) {
 function fmtAxis(n) {
   return Math.round(Number(n) || 0).toLocaleString('ru-RU') + ' ₽';
 }
+function fmtNum(n) {
+  return Math.round(Number(n) || 0).toLocaleString('ru-RU');
+}
 function escapeHtml(str) {
   return String(str).replace(/[&<>"']/g, c => ({
     '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
@@ -136,7 +139,7 @@ function closeModal(id) {
   if (el) el.classList.remove('active');
 }
 
-// ==== Глобальный тултип (живёт в body, не удаляется при перерисовке) ====
+// ==== Глобальный тултип ====
 function getTooltip() {
   let t = document.getElementById('globalChartTooltip');
   if (!t) {
@@ -148,24 +151,18 @@ function getTooltip() {
   return t;
 }
 
-function showTooltip(text, anchorEl, placement = 'above') {
+function showTooltipAt(text, clientX, clientY) {
   const t = getTooltip();
   t.textContent = text;
   t.style.display = 'block';
-  const rect = anchorEl.getBoundingClientRect();
   const tw = t.offsetWidth;
   const th = t.offsetHeight;
-  let left = rect.left + rect.width / 2 - tw / 2;
-  let top;
-  if (placement === 'below') {
-    top = rect.bottom + 8;
-  } else {
-    top = rect.top - th - 8;
-  }
+  let left = clientX - tw / 2;
+  let top = clientY - th - 8;
   if (left < 8) left = 8;
   if (left + tw > window.innerWidth - 8) left = window.innerWidth - tw - 8;
-  if (top < 8) top = rect.bottom + 8;
-  if (top + th > window.innerHeight - 8) top = rect.top - th - 8;
+  if (top < 8) top = clientY + 12;
+  if (top + th > window.innerHeight - 8) top = clientY - th - 8;
   t.style.left = left + 'px';
   t.style.top = top + 'px';
 }
@@ -175,7 +172,6 @@ function hideTooltip() {
   if (t) t.style.display = 'none';
 }
 
-// Глобальный клик: скрыть тултип, если клик не по «горячему» элементу
 document.addEventListener('click', (e) => {
   const isChartClick = e.target.closest('#expensesChartContainer') && e.target.closest('[data-chart-value]');
   const isCommentClick = e.target.closest('.one-time-cell') && e.target.closest('.one-time-cell').dataset.comment;
@@ -288,7 +284,7 @@ let chartMode = 'monthly';
 let enabledYears = new Set();
 let knownYears = new Set();
 
-// ==== Инициализация обработчика клика по графику (один раз) ====
+// ==== Инициализация обработчика клика по графику ====
 function initChartClick() {
   const container = document.getElementById('expensesChartContainer');
   if (!container) return;
@@ -302,7 +298,27 @@ function initChartClick() {
       return;
     }
     const val = el.dataset.chartValue;
-    showTooltip(val + ' ₽', el, 'above');
+    let clientX = null, clientY = null;
+    if (el.dataset.anchorX && el.dataset.anchorY) {
+      const svg = container.querySelector('svg');
+      if (svg) {
+        const pt = svg.createSVGPoint();
+        pt.x = parseFloat(el.dataset.anchorX);
+        pt.y = parseFloat(el.dataset.anchorY);
+        const ctm = svg.getScreenCTM();
+        if (ctm) {
+          const sp = pt.matrixTransform(ctm);
+          clientX = sp.x;
+          clientY = sp.y;
+        }
+      }
+    }
+    if (clientX == null) {
+      const rect = el.getBoundingClientRect();
+      clientX = rect.left + rect.width / 2;
+      clientY = rect.top;
+    }
+    showTooltipAt(val + ' ₽', clientX, clientY);
   });
 }
 
@@ -349,7 +365,7 @@ function renderBarChart(container, years) {
         svg += `<rect x="${x}" y="${y}" width="${Math.max(1, bw)}" height="${h}" fill="${color}" rx="2" pointer-events="none"></rect>`;
         const hitW = Math.max(10, bw + 4);
         const hitX = x + bw / 2 - hitW / 2;
-        svg += `<rect x="${hitX}" y="${padT}" width="${hitW}" height="${plotH}" fill="rgba(0,0,0,0.001)" pointer-events="all" data-chart-value="${Math.round(val)}" style="cursor:pointer"></rect>`;
+        svg += `<rect x="${hitX}" y="${padT}" width="${hitW}" height="${plotH}" fill="rgba(0,0,0,0.001)" pointer-events="all" data-chart-value="${fmtNum(val)}" data-anchor-x="${x + bw / 2}" data-anchor-y="${y}" style="cursor:pointer"></rect>`;
       }
     });
   });
@@ -421,12 +437,12 @@ function renderCumulativeChart(container, years) {
     svg += `<path d="${path}" fill="none" stroke="${color}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none" />`;
 
     pts.forEach((p) => {
-      svg += `<circle cx="${p.x}" cy="${p.y}" r="12" fill="rgba(0,0,0,0.001)" pointer-events="all" data-chart-value="${Math.round(p.v)}" style="cursor:pointer"></circle>`;
+      svg += `<circle cx="${p.x}" cy="${p.y}" r="12" fill="rgba(0,0,0,0.001)" pointer-events="all" data-chart-value="${fmtNum(p.v)}" data-anchor-x="${p.x}" data-anchor-y="${p.y}" style="cursor:pointer"></circle>`;
       svg += `<circle cx="${p.x}" cy="${p.y}" r="2.5" fill="${color}" pointer-events="none" />`;
     });
   });
 
-  MONTH_NAMES.forEach((lbl, i) => {
+  MONTH_SHORT.forEach((lbl, i) => {
     const x = xPos(i);
     svg += `<text x="${x}" y="${H - 15}" fill="#888" font-size="11.5" text-anchor="middle">${lbl}</text>`;
   });
@@ -495,7 +511,8 @@ function showCommentTooltipForCell(cell) {
     hideTooltip();
     return;
   }
-  showTooltip(text, cell, 'below');
+  const rect = cell.getBoundingClientRect();
+  showTooltipAt(text, rect.left + rect.width / 2, rect.bottom + 8);
 }
 
 // ==== Render table ====
@@ -549,7 +566,6 @@ export function renderExpensesPage() {
       const sum = calcSum(agg);
       const lmt = calcLMT12(m);
 
-      // Комментарии к разовым (только текст, без названия банка)
       const comments = [];
       Object.values(m.banks || {}).forEach(bankData => {
         const txt = (bankData.one_time_comment || '').trim();
@@ -586,7 +602,6 @@ export function renderExpensesPage() {
   html += '</tbody></table></div>';
   container.innerHTML = html;
 
-  // Аккордеон для годов
   container.querySelectorAll('.year-row').forEach(row => {
     row.addEventListener('click', () => {
       const year = row.dataset.year;
