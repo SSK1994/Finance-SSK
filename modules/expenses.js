@@ -36,20 +36,9 @@ export const MONTH_NAMES = [
 
 const MONTH_SHORT = ['Янв','Фев','Мар','Апр','Май','Июн','Июл','Авг','Сен','Окт','Ноя','Дек'];
 
-// Палитра в стиле Google Sheets (контрастная на тёмном фоне)
 const YEAR_COLORS = [
-  '#EA4335', // 2021 — красный
-  '#FBBC04', // 2022 — жёлтый
-  '#34A853', // 2023 — зелёный
-  '#4285F4', // 2024 — синий
-  '#A142F4', // 2025 — фиолетовый
-  '#FF6D01', // 2026 — оранжевый
-  '#46BDC6',
-  '#7CB342',
-  '#F06292',
-  '#BA68C8',
-  '#FF8A65',
-  '#90A4AE'
+  '#EA4335', '#FBBC04', '#34A853', '#4285F4', '#A142F4', '#FF6D01',
+  '#46BDC6', '#7CB342', '#F06292', '#BA68C8', '#FF8A65', '#90A4AE'
 ];
 
 // ==== Helpers ====
@@ -130,39 +119,78 @@ function fmt(n) {
   if (!n) return '';
   return Math.round(n).toLocaleString('ru-RU');
 }
-
 function fmtAxis(n) {
   return Math.round(Number(n) || 0).toLocaleString('ru-RU') + ' ₽';
 }
-
-function fmtNum(n) {
-  return Math.round(Number(n) || 0).toLocaleString('ru-RU');
-}
-
 function escapeHtml(str) {
   return String(str).replace(/[&<>"']/g, c => ({
     '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
   }[c]));
 }
-
 function showModal(id) {
   const el = document.getElementById(id);
   if (el) el.classList.add('active');
 }
-
 function closeModal(id) {
   const el = document.getElementById(id);
   if (el) el.classList.remove('active');
 }
 
-// Безопасный парсер формул: + - * / ( )
+// ==== Глобальный тултип (живёт в body, не удаляется при перерисовке) ====
+function getTooltip() {
+  let t = document.getElementById('globalChartTooltip');
+  if (!t) {
+    t = document.createElement('div');
+    t.id = 'globalChartTooltip';
+    t.style.cssText = 'position:fixed; background:#2a3a6a; color:#fff; padding:8px 14px; border-radius:8px; font-size:13px; font-weight:600; pointer-events:none; display:none; z-index:9999; white-space:pre-line; max-width:320px; box-shadow:0 2px 10px rgba(0,0,0,0.5); line-height:1.5;';
+    document.body.appendChild(t);
+  }
+  return t;
+}
+
+function showTooltip(text, anchorEl, placement = 'above') {
+  const t = getTooltip();
+  t.textContent = text;
+  t.style.display = 'block';
+  const rect = anchorEl.getBoundingClientRect();
+  const tw = t.offsetWidth;
+  const th = t.offsetHeight;
+  let left = rect.left + rect.width / 2 - tw / 2;
+  let top;
+  if (placement === 'below') {
+    top = rect.bottom + 8;
+  } else {
+    top = rect.top - th - 8;
+  }
+  if (left < 8) left = 8;
+  if (left + tw > window.innerWidth - 8) left = window.innerWidth - tw - 8;
+  if (top < 8) top = rect.bottom + 8;
+  if (top + th > window.innerHeight - 8) top = rect.top - th - 8;
+  t.style.left = left + 'px';
+  t.style.top = top + 'px';
+}
+
+function hideTooltip() {
+  const t = document.getElementById('globalChartTooltip');
+  if (t) t.style.display = 'none';
+}
+
+// Глобальный клик: скрыть тултип, если клик не по «горячему» элементу
+document.addEventListener('click', (e) => {
+  const isChartClick = e.target.closest('#expensesChartContainer') && e.target.closest('[data-chart-value]');
+  const isCommentClick = e.target.closest('.one-time-cell') && e.target.closest('.one-time-cell').dataset.comment;
+  if (!isChartClick && !isCommentClick) {
+    hideTooltip();
+  }
+});
+
+// ==== Формулы ====
 function parseFormula(input) {
   if (input == null) return 0;
   let s = String(input).trim();
   if (s === '') return 0;
   s = s.replace(/,/g, '.').replace(/\s+/g, '');
   if (!/^[0-9+\-*/().]+$/.test(s)) return null;
-
   let pos = 0;
 
   function parseExpression() {
@@ -176,7 +204,6 @@ function parseFormula(input) {
     }
     return value;
   }
-
   function parseTerm() {
     let value = parseFactor();
     if (value === null) return null;
@@ -192,7 +219,6 @@ function parseFormula(input) {
     }
     return value;
   }
-
   function parseFactor() {
     if (s[pos] === '+') { pos++; return parseFactor(); }
     if (s[pos] === '-') { pos++; const v = parseFactor(); return v === null ? null : -v; }
@@ -210,7 +236,6 @@ function parseFormula(input) {
     const num = parseFloat(s.slice(start, pos));
     return isFinite(num) ? num : null;
   }
-
   const result = parseExpression();
   if (result === null || pos !== s.length) return null;
   return result;
@@ -221,7 +246,6 @@ function getYearsWithData() {
   ensureExpenses();
   return [...new Set(state.expenses.months.map(m => m.year))].sort((a, b) => a - b);
 }
-
 function getYearMonthlyTotals(year) {
   ensureExpenses();
   const arr = new Array(12).fill(0);
@@ -232,7 +256,6 @@ function getYearMonthlyTotals(year) {
   }
   return arr;
 }
-
 function getYearCumulative(year) {
   const monthly = getYearMonthlyTotals(year);
   const cum = [];
@@ -240,13 +263,10 @@ function getYearCumulative(year) {
   monthly.forEach(v => { s += v; cum.push(s); });
   return cum;
 }
-
 function yearColor(year) {
   const idx = (((year - 2021) % YEAR_COLORS.length) + YEAR_COLORS.length) % YEAR_COLORS.length;
   return YEAR_COLORS[idx];
 }
-
-// Красивая шкала Y с "круглыми" шагами (1, 2, 2.5, 5 × 10^n)
 function niceScale(maxVal) {
   if (maxVal <= 0) return { max: 100, step: 25 };
   const rough = maxVal / 5;
@@ -268,47 +288,21 @@ let chartMode = 'monthly';
 let enabledYears = new Set();
 let knownYears = new Set();
 
-// ==== Click tooltip for charts ====
-function initChartTooltip() {
+// ==== Инициализация обработчика клика по графику (один раз) ====
+function initChartClick() {
   const container = document.getElementById('expensesChartContainer');
   if (!container) return;
-  if (container.dataset.tooltipInit === '1') return;
-  container.dataset.tooltipInit = '1';
-  container.style.position = 'relative';
-
-  let tooltip = document.getElementById('chartClickTooltip');
-  if (!tooltip) {
-    tooltip = document.createElement('div');
-    tooltip.id = 'chartClickTooltip';
-    tooltip.style.cssText = 'position:absolute; background:#2a3a6a; color:#fff; padding:6px 12px; border-radius:6px; font-size:13px; font-weight:600; pointer-events:none; display:none; z-index:10; white-space:nowrap; box-shadow:0 2px 8px rgba(0,0,0,0.4);';
-    container.appendChild(tooltip);
-  }
+  if (container._chartClickBound) return;
+  container._chartClickBound = true;
 
   container.addEventListener('click', (e) => {
     const el = e.target.closest('[data-chart-value]');
     if (!el) {
-      tooltip.style.display = 'none';
+      hideTooltip();
       return;
     }
     const val = el.dataset.chartValue;
-    tooltip.textContent = val + ' ₽';
-    tooltip.style.display = 'block';
-
-    const contRect = container.getBoundingClientRect();
-    const elRect = el.getBoundingClientRect();
-    const x = elRect.left - contRect.left + elRect.width / 2;
-    const y = elRect.top - contRect.top;
-
-    const tw = tooltip.offsetWidth;
-    const th = tooltip.offsetHeight;
-    let left = x - tw / 2;
-    let top = y - th - 8;
-    if (left < 0) left = 0;
-    if (left + tw > contRect.width) left = contRect.width - tw;
-    if (top < 0) top = elRect.top - contRect.top + elRect.height + 8;
-
-    tooltip.style.left = left + 'px';
-    tooltip.style.top = top + 'px';
+    showTooltip(val + ' ₽', el, 'above');
   });
 }
 
@@ -328,7 +322,6 @@ function renderBarChart(container, years) {
     return;
   }
   const { max: maxRound, step } = niceScale(maxVal);
-
   const groupW = plotW / 12;
   const barCount = data.length;
 
@@ -354,9 +347,9 @@ function renderBarChart(container, years) {
       const y = baseY - h;
       if (val > 0) {
         svg += `<rect x="${x}" y="${y}" width="${Math.max(1, bw)}" height="${h}" fill="${color}" rx="2" pointer-events="none"></rect>`;
-        const hitW = Math.min(8, Math.max(1, bw + 2));
+        const hitW = Math.max(10, bw + 4);
         const hitX = x + bw / 2 - hitW / 2;
-        svg += `<rect x="${hitX}" y="${padT}" width="${hitW}" height="${plotH}" fill="transparent" pointer-events="all" data-chart-value="${Math.round(val)}" style="cursor:pointer"></rect>`;
+        svg += `<rect x="${hitX}" y="${padT}" width="${hitW}" height="${plotH}" fill="rgba(0,0,0,0.001)" pointer-events="all" data-chart-value="${Math.round(val)}" style="cursor:pointer"></rect>`;
       }
     });
   });
@@ -365,12 +358,11 @@ function renderBarChart(container, years) {
     const x = padL + i * groupW + groupW / 2;
     svg += `<text x="${x}" y="${H - 15}" fill="#888" font-size="12" text-anchor="middle">${lbl}</text>`;
   });
-
   svg += '</svg>';
   container.innerHTML = svg;
 }
 
-// ==== Cumulative chart (сглаживание Catmull-Rom как в Google Sheets) ====
+// ==== Cumulative chart ====
 function renderCumulativeChart(container, years) {
   const W = 800, H = 340;
   const padL = 75, padR = 20, padT = 20, padB = 45;
@@ -386,7 +378,6 @@ function renderCumulativeChart(container, years) {
     return;
   }
   const { max: maxRound, step } = niceScale(maxVal);
-
   let svg = `<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg">`;
 
   const ticks = Math.round(maxRound / step);
@@ -407,7 +398,6 @@ function renderCumulativeChart(container, years) {
       v
     }));
 
-    // Сглаженная кривая Catmull-Rom -> Cubic Bezier
     let path = '';
     if (pts.length > 0) {
       path = `M ${pts[0].x} ${pts[0].y}`;
@@ -416,18 +406,14 @@ function renderCumulativeChart(container, years) {
         const p1 = pts[i];
         const p2 = pts[i + 1];
         const p3 = pts[i + 2] || p2;
-
         const cp1x = p1.x + (p2.x - p0.x) / 6;
         let cp1y = p1.y + (p2.y - p0.y) / 6;
         const cp2x = p2.x - (p3.x - p1.x) / 6;
         let cp2y = p2.y - (p3.y - p1.y) / 6;
-
-        // Ограничиваем, чтобы не уходить ниже 0 и выше макс. значения
         const minY = baseY - plotH;
         const maxY = baseY;
         cp1y = Math.max(minY, Math.min(maxY, cp1y));
         cp2y = Math.max(minY, Math.min(maxY, cp2y));
-
         path += ` C ${cp1x} ${cp1y}, ${cp2x} ${cp2y}, ${p2.x} ${p2.y}`;
       }
     }
@@ -435,8 +421,7 @@ function renderCumulativeChart(container, years) {
     svg += `<path d="${path}" fill="none" stroke="${color}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none" />`;
 
     pts.forEach((p) => {
-      // Большая прозрачная зона для клика + маленькая аккуратная точка
-      svg += `<circle cx="${p.x}" cy="${p.y}" r="10" fill="transparent" pointer-events="all" data-chart-value="${Math.round(p.v)}" style="cursor:pointer"></circle>`;
+      svg += `<circle cx="${p.x}" cy="${p.y}" r="12" fill="rgba(0,0,0,0.001)" pointer-events="all" data-chart-value="${Math.round(p.v)}" style="cursor:pointer"></circle>`;
       svg += `<circle cx="${p.x}" cy="${p.y}" r="2.5" fill="${color}" pointer-events="none" />`;
     });
   });
@@ -445,7 +430,6 @@ function renderCumulativeChart(container, years) {
     const x = xPos(i);
     svg += `<text x="${x}" y="${H - 15}" fill="#888" font-size="11.5" text-anchor="middle">${lbl}</text>`;
   });
-
   svg += '</svg>';
   container.innerHTML = svg;
 }
@@ -489,7 +473,7 @@ export function renderExpensesChart() {
     renderCumulativeChart(container, activeYears);
   }
 
-  initChartTooltip();
+  initChartClick();
   renderLegend(legendEl, years, activeYears);
 }
 
@@ -504,47 +488,14 @@ export function toggleChartYear(year) {
   renderExpensesChart();
 }
 
-// ==== Comments modal ====
-function showCommentsForMonth(monthId) {
-  const m = getMonth(monthId);
-  if (!m) return;
-  const parts = [];
-  Object.entries(m.banks || {}).forEach(([bankId, bankData]) => {
-    const txt = (bankData.one_time_comment || '').trim();
-    if (txt) {
-      const bn = BANKS.find(b => b.id === bankId)?.name || bankId;
-      parts.push(`<div style="padding: 10px 0; border-bottom: 1px solid #222;"><b>${bn}:</b> ${escapeHtml(txt)}</div>`);
-    }
-  });
-  if (!parts.length) {
-    parts.push('<div style="color: #888; padding: 12px 0;">Комментариев нет</div>');
+// ==== Tooltip комментариев к «Разовым» ====
+function showCommentTooltipForCell(cell) {
+  const text = cell.dataset.comment;
+  if (!text) {
+    hideTooltip();
+    return;
   }
-
-  let overlay = document.getElementById('commentModalOverlay');
-  if (!overlay) {
-    overlay = document.createElement('div');
-    overlay.id = 'commentModalOverlay';
-    overlay.className = 'modal-overlay';
-    overlay.innerHTML = `
-      <div class="modal">
-        <h3 id="commentModalTitle">Комментарии к разовым</h3>
-        <div id="commentModalContent" style="max-height: 50vh; overflow-y: auto;"></div>
-        <div class="modal-actions">
-          <button class="btn" id="commentModalClose">Закрыть</button>
-        </div>
-      </div>
-    `;
-    document.body.appendChild(overlay);
-    overlay.addEventListener('click', (e) => {
-      if (e.target === overlay) overlay.classList.remove('active');
-    });
-    overlay.querySelector('#commentModalClose').addEventListener('click', () => {
-      overlay.classList.remove('active');
-    });
-  }
-  overlay.querySelector('#commentModalTitle').textContent = `${MONTH_NAMES[m.month - 1]} ${m.year} — разовые траты`;
-  overlay.querySelector('#commentModalContent').innerHTML = parts.join('');
-  overlay.classList.add('active');
+  showTooltip(text, cell, 'below');
 }
 
 // ==== Render table ====
@@ -598,13 +549,17 @@ export function renderExpensesPage() {
       const sum = calcSum(agg);
       const lmt = calcLMT12(m);
 
-      let hasComment = false;
+      // Комментарии к разовым (только текст, без названия банка)
+      const comments = [];
       Object.values(m.banks || {}).forEach(bankData => {
-        if ((bankData.one_time_comment || '').trim()) hasComment = true;
+        const txt = (bankData.one_time_comment || '').trim();
+        if (txt) comments.push(txt);
       });
-
+      const commentText = comments.join('\n');
+      const hasComment = comments.length > 0;
+      const commentAttr = hasComment ? `data-comment="${escapeHtml(commentText)}"` : '';
+      const commentClick = `onclick="event.stopPropagation(); showCommentTooltipForCell(this)"`;
       const oneTimeStyle = hasComment ? 'cursor:pointer; text-decoration: underline dotted;' : '';
-      const oneTimeClick = hasComment ? `onclick="event.stopPropagation(); showCommentsForMonth('${m.id}')"` : '';
 
       html += `
         <tr class="month-row" data-month-id="${m.id}" data-year="${year}" style="display:none">
@@ -620,7 +575,7 @@ export function renderExpensesPage() {
           <td>${fmt(agg.cashback + agg.cashback_taxi)}</td>
           <td class="total-cell">${fmt(sum)}</td>
           <td>${fmt(lmt)}</td>
-          <td ${oneTimeClick} style="${oneTimeStyle}">${fmt(agg.one_time)}</td>
+          <td class="one-time-cell" ${commentAttr} ${commentClick} style="${oneTimeStyle}">${fmt(agg.one_time)}</td>
           <td><button class="btn-icon" onclick="event.stopPropagation(); openBankPickerForMonth('${m.id}')" title="Добавить банк">+</button></td>
         </tr>
       `;
@@ -700,7 +655,6 @@ export function openMonthDetail(monthId) {
   const m = getMonth(monthId);
   if (!m) return;
   currentMonthId = monthId;
-
   document.getElementById('monthDetailTitle').textContent = `${MONTH_NAMES[m.month - 1]} ${m.year}`;
 
   const content = document.getElementById('monthDetailContent');
@@ -726,7 +680,6 @@ export function openMonthDetail(monthId) {
     });
     content.innerHTML = html;
   }
-
   showModal('monthDetailModal');
 }
 
@@ -770,7 +723,6 @@ export function openBankPickerForMonth(monthId, returnToDetail = false) {
   });
   html += '</div>';
   content.innerHTML = html;
-
   showModal('bankPickerModal');
 }
 
@@ -801,7 +753,6 @@ export function openBankForm(monthId, bankId, returnToDetail = false) {
   const bankData = m.banks?.[bankId] || {};
   const bankName = BANKS.find(b => b.id === bankId)?.name || bankId;
   const monthTitle = `${MONTH_NAMES[m.month - 1]} ${m.year}`;
-
   document.getElementById('bankFormTitle').textContent = `${bankName} — ${monthTitle}`;
 
   let html = '';
@@ -819,14 +770,12 @@ export function openBankForm(monthId, bankId, returnToDetail = false) {
       `;
     }
   });
-
   document.getElementById('bankFormContent').innerHTML = html;
   showModal('bankFormModal');
 }
 
 export function saveBankForm() {
   if (!editingMonthId || !editingBankId) return;
-
   const m = getMonth(editingMonthId);
   if (!m) return;
 
@@ -894,6 +843,6 @@ if (typeof window !== 'undefined') {
     addNextMonth,
     switchExpensesChart,
     toggleChartYear,
-    showCommentsForMonth
+    showCommentTooltipForCell
   });
 }
