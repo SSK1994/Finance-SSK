@@ -15,6 +15,21 @@ export const BANKS = [
   { id: 'cash', name: 'Наличные' }
 ];
 
+export const ACCOUNTS = [
+  { id: 'acc_vtb_broker', name: 'ВТБ брокерский' },
+  { id: 'acc_sber_iis', name: 'Сбер ИИС' },
+  { id: 'acc_vtb_iis_olya', name: 'ВТБ ИИС Оля' },
+  { id: 'acc_sber_broker_olya', name: 'Сбер брокерский Оля' },
+  { id: 'acc_sber', name: 'Сбер' },
+  { id: 'acc_vtb', name: 'ВТБ' },
+  { id: 'acc_tbank', name: 'Т-банк' },
+  { id: 'acc_alfa', name: 'Альфа-банк' },
+  { id: 'acc_sber_olya', name: 'Сбер Оля' },
+  { id: 'acc_vtb_olya', name: 'ВТБ Оля' },
+  { id: 'acc_tbank_olya', name: 'Т-банк Оля' },
+  { id: 'acc_cash', name: 'Наличные' }
+];
+
 export const EXPENSE_CATEGORIES = [
   { id: 'groceries', name: 'Супермаркеты' },
   { id: 'fastfood', name: 'Фастфуд' },
@@ -61,9 +76,10 @@ function ensureMonth(year, month) {
   const id = monthKey(year, month);
   let m = state.expenses.months.find(x => x.id === id);
   if (!m) {
-    m = { id, year, month, banks: {} };
+    m = { id, year, month, banks: {}, accounts: {} };
     state.expenses.months.push(m);
   }
+  if (!m.accounts) m.accounts = {};
   return m;
 }
 
@@ -72,9 +88,12 @@ function ensureAllMonths() {
   for (let y = 2021; y <= 2026; y++) {
     for (let m = 1; m <= 12; m++) {
       const id = monthKey(y, m);
-      if (!state.expenses.months.find(x => x.id === id)) {
-        state.expenses.months.push({ id, year: y, month: m, banks: {} });
+      let existing = state.expenses.months.find(x => x.id === id);
+      if (!existing) {
+        state.expenses.months.push({ id, year: y, month: m, banks: {}, accounts: {} });
         added = true;
+      } else if (!existing.accounts) {
+        existing.accounts = {};
       }
     }
   }
@@ -95,6 +114,11 @@ function aggregateMonth(month) {
     });
   }
   return result;
+}
+
+function calcCapital(month) {
+  if (!month || !month.accounts) return 0;
+  return Object.values(month.accounts).reduce((s, v) => s + (Number(v) || 0), 0);
 }
 
 function calcSum(agg) {
@@ -318,7 +342,7 @@ function initChartClick() {
       clientX = rect.left + rect.width / 2;
       clientY = rect.top;
     }
-    showTooltipAt(val + ' ₽', clientX, clientY);
+    showTooltipAt(val, clientX, clientY);
   });
 }
 
@@ -365,7 +389,7 @@ function renderBarChart(container, years) {
         svg += `<rect x="${x}" y="${y}" width="${Math.max(1, bw)}" height="${h}" fill="${color}" rx="2" pointer-events="none"></rect>`;
         const hitW = Math.max(10, bw + 4);
         const hitX = x + bw / 2 - hitW / 2;
-        svg += `<rect x="${hitX}" y="${padT}" width="${hitW}" height="${plotH}" fill="rgba(0,0,0,0.001)" pointer-events="all" data-chart-value="${fmtNum(val)}" data-anchor-x="${x + bw / 2}" data-anchor-y="${y}" style="cursor:pointer"></rect>`;
+        svg += `<rect x="${hitX}" y="${padT}" width="${hitW}" height="${plotH}" fill="rgba(0,0,0,0.001)" pointer-events="all" data-chart-value="${fmtNum(val)} ₽" data-anchor-x="${x + bw / 2}" data-anchor-y="${y}" style="cursor:pointer"></rect>`;
       }
     });
   });
@@ -437,7 +461,7 @@ function renderCumulativeChart(container, years) {
     svg += `<path d="${path}" fill="none" stroke="${color}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none" />`;
 
     pts.forEach((p) => {
-      svg += `<circle cx="${p.x}" cy="${p.y}" r="12" fill="rgba(0,0,0,0.001)" pointer-events="all" data-chart-value="${fmtNum(p.v)}" data-anchor-x="${p.x}" data-anchor-y="${p.y}" style="cursor:pointer"></circle>`;
+      svg += `<circle cx="${p.x}" cy="${p.y}" r="12" fill="rgba(0,0,0,0.001)" pointer-events="all" data-chart-value="${fmtNum(p.v)} ₽" data-anchor-x="${p.x}" data-anchor-y="${p.y}" style="cursor:pointer"></circle>`;
       svg += `<circle cx="${p.x}" cy="${p.y}" r="2.5" fill="${color}" pointer-events="none" />`;
     });
   });
@@ -446,6 +470,125 @@ function renderCumulativeChart(container, years) {
     const x = xPos(i);
     svg += `<text x="${x}" y="${H - 15}" fill="#888" font-size="11.5" text-anchor="middle">${lbl}</text>`;
   });
+  svg += '</svg>';
+  container.innerHTML = svg;
+}
+
+// ==== Capital charts ====
+function getCapitalData(mode) {
+  ensureExpenses();
+  const points = [];
+  const sorted = state.expenses.months.slice().sort((a, b) => (a.year - b.year) || (a.month - b.month));
+  sorted.forEach(m => {
+    const cap = calcCapital(m);
+    if (cap === 0) return;
+    let val = cap;
+    if (mode === 'capital_expenses') {
+      const lmt = calcLMT12(m);
+      if (lmt === 0) return;
+      val = cap / lmt;
+    }
+    points.push({
+      year: m.year,
+      month: m.month,
+      value: val,
+      monthIndex: m.year * 12 + (m.month - 1)
+    });
+  });
+  return points;
+}
+
+function renderCapitalChart(container, mode) {
+  const points = getCapitalData(mode);
+  if (points.length < 2) {
+    container.innerHTML = '<div class="chart-empty">Недостаточно данных для отображения</div>';
+    return;
+  }
+
+  const W = 800, H = 340;
+  const padL = 75, padR = 20, padT = 20, padB = 45;
+  const plotW = W - padL - padR;
+  const plotH = H - padT - padB;
+  const baseY = padT + plotH;
+
+  let maxVal = 0;
+  points.forEach(p => { if (p.value > maxVal) maxVal = p.value; });
+  const { max: maxRound, step } = niceScale(maxVal);
+
+  const minMonth = points[0].monthIndex;
+  const maxMonth = points[points.length - 1].monthIndex;
+  const range = maxMonth - minMonth || 1;
+  const xPos = (mi) => padL + ((mi - minMonth) / range) * plotW;
+
+  const pts = points.map(p => ({
+    x: xPos(p.monthIndex),
+    y: baseY - (maxRound > 0 ? (p.value / maxRound) * plotH : 0),
+    value: p.value,
+    year: p.year,
+    month: p.month,
+    monthIndex: p.monthIndex
+  }));
+
+  const color = mode === 'capital_rub' ? '#00BCD4' : '#FF9800';
+
+  let svg = `<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg">`;
+
+  const ticks = Math.round(maxRound / step);
+  for (let i = 0; i <= ticks; i++) {
+    const val = step * i;
+    const y = baseY - (val / maxRound) * plotH;
+    let label;
+    if (mode === 'capital_expenses') {
+      label = (Math.round(val * 10) / 10).toLocaleString('ru-RU') + ' мес.';
+    } else {
+      label = fmtAxis(val);
+    }
+    svg += `<line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="#2a2a4a" stroke-width="1" />`;
+    svg += `<text x="${padL - 8}" y="${y + 4}" fill="#888" font-size="11" text-anchor="end">${label}</text>`;
+  }
+
+  // Сглаженная кривая Catmull-Rom
+  let path = '';
+  if (pts.length > 0) {
+    path = `M ${pts[0].x} ${pts[0].y}`;
+    for (let i = 0; i < pts.length - 1; i++) {
+      const p0 = pts[i - 1] || pts[i];
+      const p1 = pts[i];
+      const p2 = pts[i + 1];
+      const p3 = pts[i + 2] || p2;
+      const cp1x = p1.x + (p2.x - p0.x) / 6;
+      let cp1y = p1.y + (p2.y - p0.y) / 6;
+      const cp2x = p2.x - (p3.x - p1.x) / 6;
+      let cp2y = p2.y - (p3.y - p1.y) / 6;
+      const minY = baseY - plotH;
+      const maxY = baseY;
+      cp1y = Math.max(minY, Math.min(maxY, cp1y));
+      cp2y = Math.max(minY, Math.min(maxY, cp2y));
+      path += ` C ${cp1x} ${cp1y}, ${cp2x} ${cp2y}, ${p2.x} ${p2.y}`;
+    }
+  }
+  svg += `<path d="${path}" fill="none" stroke="${color}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none" />`;
+
+  pts.forEach(p => {
+    let valLabel;
+    if (mode === 'capital_expenses') {
+      valLabel = (Math.round(p.value * 10) / 10).toLocaleString('ru-RU') + ' мес.';
+    } else {
+      valLabel = fmtNum(p.value) + ' ₽';
+    }
+    svg += `<circle cx="${p.x}" cy="${p.y}" r="12" fill="rgba(0,0,0,0.001)" pointer-events="all" data-chart-value="${valLabel}" data-anchor-x="${p.x}" data-anchor-y="${p.y}" style="cursor:pointer"></circle>`;
+    svg += `<circle cx="${p.x}" cy="${p.y}" r="2.5" fill="${color}" pointer-events="none" />`;
+  });
+
+  // Подписи оси X — года (на первом месяце каждого года)
+  let lastShownYear = null;
+  pts.forEach(p => {
+    if (p.year !== lastShownYear) {
+      svg += `<text x="${p.x}" y="${H - 15}" fill="#888" font-size="12" text-anchor="middle">${p.year}</text>`;
+      lastShownYear = p.year;
+    }
+  });
+
   svg += '</svg>';
   container.innerHTML = svg;
 }
@@ -475,6 +618,14 @@ export function renderExpensesChart() {
   });
 
   ensureExpenses();
+
+  if (chartMode === 'capital_rub' || chartMode === 'capital_expenses') {
+    if (legendEl) legendEl.innerHTML = '';
+    renderCapitalChart(container, chartMode);
+    initChartClick();
+    return;
+  }
+
   const years = getYearsWithData();
   years.forEach(y => {
     if (!knownYears.has(y)) { knownYears.add(y); enabledYears.add(y); }
@@ -539,7 +690,7 @@ export function renderExpensesPage() {
   `;
 
   years.forEach(year => {
-    html += `<tr class="year-row" data-year="${year}"><td colspan="14"><span class="year-toggle collapsed">▼</span> ${year}</td></tr>`;
+    html += `<tr class="year-row" data-year="${year}"><td colspan="15"><span class="year-toggle collapsed">▼</span> ${year}</td></tr>`;
 
     html += `
       <tr class="category-header-row" data-year="${year}" style="display:none">
@@ -556,7 +707,7 @@ export function renderExpensesPage() {
         <th>Сумма</th>
         <th>LMT 12 мес.</th>
         <th>Разовые</th>
-        <th></th>
+        <th>Капитал</th>
       </tr>
     `;
 
@@ -565,6 +716,7 @@ export function renderExpensesPage() {
       const agg = aggregateMonth(m);
       const sum = calcSum(agg);
       const lmt = calcLMT12(m);
+      const cap = calcCapital(m);
 
       const comments = [];
       Object.values(m.banks || {}).forEach(bankData => {
@@ -592,13 +744,13 @@ export function renderExpensesPage() {
           <td class="total-cell">${fmt(sum)}</td>
           <td>${fmt(lmt)}</td>
           <td class="one-time-cell" ${commentAttr} ${commentClick} style="${oneTimeStyle}">${fmt(agg.one_time)}</td>
-          <td><button class="btn-icon" onclick="event.stopPropagation(); openBankPickerForMonth('${m.id}')" title="Добавить банк">+</button></td>
+          <td class="capital-cell">${fmt(cap)}</td>
         </tr>
       `;
     });
   });
 
-  html += `<tr class="add-month-row"><td colspan="14"><button class="btn-plus-row" onclick="addNextMonth()" title="Добавить следующий месяц">+</button></td></tr>`;
+  html += `<tr class="add-month-row"><td colspan="15"><button class="btn-plus-row" onclick="addNextMonth()" title="Добавить следующий месяц">+</button></td></tr>`;
   html += '</tbody></table></div>';
   container.innerHTML = html;
 
@@ -676,7 +828,7 @@ export function openMonthDetail(monthId) {
   const bankIds = Object.keys(m.banks || {});
 
   if (bankIds.length === 0) {
-    content.innerHTML = '<div class="empty-state">Пока нет данных. Нажмите «Добавить банк».</div>';
+    content.innerHTML = '<div class="empty-state">Пока нет данных. Нажмите «Добавить траты» или «Добавить Активы».</div>';
   } else {
     let html = '';
     bankIds.forEach(bankId => {
@@ -698,13 +850,14 @@ export function openMonthDetail(monthId) {
   showModal('monthDetailModal');
 }
 
-export function deleteCurrentMonth() {
+export function clearCurrentMonth() {
   if (!currentMonthId) return;
   const m = getMonth(currentMonthId);
   if (!m) return;
-  if (!confirm(`Удалить весь месяц ${MONTH_NAMES[m.month - 1]} ${m.year}?`)) return;
+  if (!confirm(`Очистить все данные месяца ${MONTH_NAMES[m.month - 1]} ${m.year}?`)) return;
 
-  state.expenses.months = state.expenses.months.filter(x => x.id !== currentMonthId);
+  m.banks = {};
+  m.accounts = {};
   saveCloudData(true);
   closeModal('monthDetailModal');
   renderExpensesPage();
@@ -750,6 +903,60 @@ export function pickBankFromModal(bankId) {
   closeModal('bankPickerModal');
   if (!pickerMonthId) return;
   openBankForm(pickerMonthId, bankId, pickerReturnToDetail);
+}
+
+// ==== Accounts form ====
+export function openAccountsFormForCurrentMonth() {
+  if (!currentMonthId) return;
+  const m = getMonth(currentMonthId);
+  if (!m) return;
+
+  const accountsData = m.accounts || {};
+
+  let html = '';
+  ACCOUNTS.forEach(acc => {
+    const val = accountsData[acc.id];
+    const displayVal = (val === undefined || val === null || val === 0 || val === '') ? '' : val;
+    html += `
+      <label>${acc.name}</label>
+      <input type="text" inputmode="decimal" data-account="${acc.id}" value="${displayVal}" placeholder="0">
+    `;
+  });
+
+  document.getElementById('accountsModalTitle').textContent = `Активы на счетах — ${MONTH_NAMES[m.month - 1]} ${m.year}`;
+  document.getElementById('accountsModalContent').innerHTML = html;
+  showModal('accountsModal');
+}
+
+export function saveAccountsForm() {
+  if (!currentMonthId) return;
+  const m = getMonth(currentMonthId);
+  if (!m) return;
+
+  const content = document.getElementById('accountsModalContent');
+  const accounts = {};
+  let hasError = false;
+
+  content.querySelectorAll('input[data-account]').forEach(inp => {
+    const accId = inp.dataset.account;
+    const raw = inp.value;
+    const val = parseFormula(raw);
+    if (val === null) {
+      const accName = ACCOUNTS.find(a => a.id === accId)?.name || accId;
+      alert(`Некорректная сумма в поле "${accName}": ${raw}`);
+      hasError = true;
+      return;
+    }
+    if (val !== 0) accounts[accId] = val;
+  });
+
+  if (hasError) return;
+
+  m.accounts = accounts;
+  saveCloudData(true);
+  closeModal('accountsModal');
+  renderExpensesPage();
+  openMonthDetail(currentMonthId);
 }
 
 // ==== Bank form ====
@@ -849,7 +1056,7 @@ if (typeof window !== 'undefined') {
     openMonthDetail,
     openBankForm,
     saveBankForm,
-    deleteCurrentMonth,
+    clearCurrentMonth,
     deleteBank,
     openBankPickerForMonth,
     openBankPickerForCurrentMonth,
@@ -858,6 +1065,8 @@ if (typeof window !== 'undefined') {
     addNextMonth,
     switchExpensesChart,
     toggleChartYear,
-    showCommentTooltipForCell
+    showCommentTooltipForCell,
+    openAccountsFormForCurrentMonth,
+    saveAccountsForm
   });
 }
