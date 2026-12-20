@@ -14,7 +14,8 @@ export const state = {
   prevRates: { USD: null, CNY: null },
   lastPrices: {},
   isLoaded: false,
-  isUpdatingPrices: true // <--- НОВЫЙ ФЛАГ ЗАГРУЗКИ ЦЕН
+  isUpdatingPrices: true,
+  expenses: { months: [] }
 };
 
 export const session = { activeCategoryId: null, currentUser: null };
@@ -55,4 +56,7 @@ export function ensureInitialCategories() {
     }
   });
   normalizeCategories();
+
+  if (!state.expenses) state.expenses = { months: [] };
+  if (!state.expenses.months) state.expenses.months = [];
 }
