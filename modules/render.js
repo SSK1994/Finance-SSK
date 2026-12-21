@@ -209,14 +209,6 @@ function attachChartButtons(box) {
       renderPieChart();
     });
   }
-  const showCatBtn = box.querySelector('#chartShowCategoryBtn');
-  if (showCatBtn) {
-    showCatBtn.addEventListener('click', (e) => {
-      e.stopPropagation();
-      session.chartShowAll = false;
-      renderPieChart();
-    });
-  }
 }
 
 export function renderPieChart() {
@@ -268,14 +260,9 @@ export function renderPieChart() {
   const total = items.reduce((s, x) => s + x.value, 0);
 
   let titleHtml = `<div class="pie-chart-title">Распределение: <b>${title}</b>`;
-  if (session.activeCategoryId) {
-    if (isCategoryView) {
-      titleHtml += ` <button class="chart-reset-btn" id="chartShowAllBtn">Показать все классы</button>`;
-    } else {
-      const activeCat = state.categories.find(c => c.id === session.activeCategoryId);
-      const activeName = activeCat ? activeCat.name : 'категория';
-      titleHtml += ` <button class="chart-reset-btn" id="chartShowCategoryBtn">Показать «${activeName}»</button>`;
-    }
+  // Кнопка «Показать все классы» — только когда диаграмма показывает состав раскрытой категории
+  if (isCategoryView) {
+    titleHtml += ` <button class="chart-reset-btn" id="chartShowAllBtn">Показать все классы</button>`;
   }
   titleHtml += ` · Всего: <b>${fmtRubCompact(total)}</b></div>`;
 
