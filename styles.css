@@ -104,7 +104,7 @@ h1 { font-size: 24px; margin-bottom: 16px; color: #fff; }
 #authError { color: #f44336; font-size: 13px; text-align: center; margin-top: 16px; min-height: 18px; }
 
 .pie-chart-box { background: #1a1a2e; border-radius: 12px; padding: 16px; margin-bottom: 12px; border: 1px solid #2a2a4a; }
-.pie-chart-title { font-size: 13px; color: #888; margin-bottom: 10px; }
+.pie-chart-title { font-size: 13px; color: #888; margin-bottom: 10px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .pie-chart-title b { color: #fff; }
 .pie-chart-body { display: flex; flex-wrap: wrap; gap: 20px; align-items: center; justify-content: center; }
 .pie-chart-svg-wrap { flex-shrink: 0; }
@@ -116,6 +116,24 @@ h1 { font-size: 24px; margin-bottom: 16px; color: #fff; }
 .legend-value { color: #aaa; font-size: 12px; white-space: nowrap; }
 .legend-pct { color: #7eb8ff; font-size: 12px; min-width: 48px; text-align: right; white-space: nowrap; }
 .empty-chart { color: #666; text-align: center; padding: 20px; font-size: 14px; }
+
+/* НОВЫЕ СТИЛИ ДЛЯ КЛИКАБЕЛЬНОЙ ДИАГРАММЫ */
+.chart-reset-btn {
+  background: #2a3a6a;
+  color: #7eb8ff;
+  border: 1px solid #3a4a8a;
+  border-radius: 999px;
+  padding: 4px 12px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  margin-left: 10px;
+  transition: background 0.2s;
+  white-space: nowrap;
+}
+.chart-reset-btn:hover { background: #3a4a8a; color: #fff; }
+.pie-legend-clickable { cursor: pointer; }
+.pie-legend-clickable:hover { background: #1e2a4a; border-radius: 6px; }
 
 /* ========== ГРАФИКИ ТРАТ ========== */
 .chart-toggle { display: flex; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; }
@@ -148,10 +166,6 @@ h1 { font-size: 24px; margin-bottom: 16px; color: #fff; }
 .year-toggle { display: inline-block; transition: transform 0.2s; margin-right: 8px; color: #888; }
 .year-toggle.collapsed { transform: rotate(-90deg); }
 .empty-state { text-align: center; color: #666; padding: 40px 20px; font-size: 14px; }
-
-.add-month-row td { padding: 12px 8px; text-align: center; }
-.btn-plus-row { width: 36px; height: 36px; border-radius: 50%; background: #2a3a6a; color: #7eb8ff; border: 1px solid #3a4a8a; font-size: 22px; line-height: 1; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; padding: 0; transition: background 0.2s; }
-.btn-plus-row:hover { background: #3a4a8a; color: #fff; }
 
 .bank-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-top: 8px; }
 .bank-pick-btn { background: #16213e; color: #7eb8ff; border: 1px solid #2a3a6a; border-radius: 10px; padding: 12px 8px; cursor: pointer; font-size: 13px; font-weight: 600; transition: background 0.15s; }
