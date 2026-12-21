@@ -80,20 +80,28 @@ export function ensureMonth(year, month) {
 }
 
 export function ensureAllMonths() {
-  let added = false;
-  for (let y = 2021; y <= 2027; y++) {
+  ensureExpenses();
+  let changed = false;
+
+  // Удаляем 2021 год
+  const beforeLen = state.expenses.months.length;
+  state.expenses.months = state.expenses.months.filter(m => m.year !== 2021);
+  if (state.expenses.months.length !== beforeLen) changed = true;
+
+  for (let y = 2022; y <= 2027; y++) {
     for (let m = 1; m <= 12; m++) {
       const id = monthKey(y, m);
       let existing = state.expenses.months.find(x => x.id === id);
       if (!existing) {
         state.expenses.months.push({ id, year: y, month: m, banks: {}, accounts: {} });
-        added = true;
+        changed = true;
       } else if (!existing.accounts) {
         existing.accounts = {};
+        changed = true;
       }
     }
   }
-  return added;
+  return changed;
 }
 
 export function aggregateMonth(month) {
@@ -123,9 +131,6 @@ export function calcSum(agg) {
          (agg.cashback + agg.cashback_taxi);
 }
 
-// LMT 12 мес. = сумма за 12 месяцев (включая текущий) / 12,
-// но только если ВСЕ 11 предыдущих месяцев имеют ненулевую «Сумму».
-// Иначе возвращается null — ячейка остаётся пустой.
 export function calcLMT12(month) {
   ensureExpenses();
 
@@ -280,7 +285,6 @@ export function parseFormula(input) {
   return result;
 }
 
-// ==== Экспорт в window (то, что вызывается из inline onclick) ====
 if (typeof window !== 'undefined') {
   Object.assign(window, {
     closeModal,
