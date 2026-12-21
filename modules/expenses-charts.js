@@ -23,7 +23,9 @@ const YEAR_COLORS = [
 // ==== Years helpers ====
 function getYearsWithData() {
   ensureExpenses();
-  return [...new Set(state.expenses.months.map(m => m.year))].sort((a, b) => a - b);
+  return [...new Set(state.expenses.months.map(m => m.year))]
+    .filter(y => y >= 2022)
+    .sort((a, b) => a - b);
 }
 function getYearMonthlyTotals(year) {
   ensureExpenses();
@@ -54,7 +56,7 @@ function getYearCumulativeActive(year) {
 }
 
 function yearColor(year) {
-  const idx = (((year - 2021) % YEAR_COLORS.length) + YEAR_COLORS.length) % YEAR_COLORS.length;
+  const idx = (((year - 2022) % YEAR_COLORS.length) + YEAR_COLORS.length) % YEAR_COLORS.length;
   return YEAR_COLORS[idx];
 }
 
@@ -297,7 +299,7 @@ function getCapitalData(mode) {
     let val = cap;
     if (mode === 'capital_expenses') {
       const lmt = calcLMT12(m);
-      if (!lmt) return; // LMT не определён (мало истории) — пропускаем точку
+      if (!lmt) return;
       val = cap / lmt;
     }
     points.push({
@@ -486,7 +488,6 @@ export function toggleChartYear(year) {
   renderExpensesChart();
 }
 
-// ==== Экспорт в window (то, что вызывается из inline onclick) ====
 if (typeof window !== 'undefined') {
   Object.assign(window, {
     switchExpensesChart,
