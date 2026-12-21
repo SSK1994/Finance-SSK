@@ -40,7 +40,6 @@ export function startLoadingTimer() {
   }, 10000);
 }
 
-// ==== LMT для строки «в мес. трат» на вкладке Активы ====
 function getLatestLMT() {
   if (!state.expenses || !Array.isArray(state.expenses.months)) return 0;
   const months = state.expenses.months;
@@ -98,7 +97,6 @@ export function render() {
     changeEl.className = 'change ' + (dailyChange >= 0 ? 'positive' : 'negative');
   }
 
-  // Строка «в кол-ве месячных трат»
   const capInExpEl = document.getElementById('capitalInExpenses');
   if (capInExpEl) {
     if (isPriceLoading) {
@@ -179,7 +177,13 @@ export function render() {
 }
 
 export function toggleCategory(catId) {
-  session.activeCategoryId = (session.activeCategoryId === catId) ? null : catId;
+  if (session.activeCategoryId === catId) {
+    session.activeCategoryId = null;
+    session.chartShowAll = false;
+  } else {
+    session.activeCategoryId = catId;
+    session.chartShowAll = false;
+  }
   document.querySelectorAll('.category').forEach(catEl => {
     const h = catEl.querySelector('.category-header');
     const l = catEl.querySelector('.asset-list');
@@ -188,6 +192,31 @@ export function toggleCategory(catId) {
     l.classList.toggle('open', open);
   });
   renderPieChart();
+}
+
+export function selectCategoryFromChart(catId) {
+  session.activeCategoryId = catId;
+  session.chartShowAll = false;
+  render();
+}
+
+function attachChartButtons(box) {
+  const showAllBtn = box.querySelector('#chartShowAllBtn');
+  if (showAllBtn) {
+    showAllBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      session.chartShowAll = true;
+      renderPieChart();
+    });
+  }
+  const showCatBtn = box.querySelector('#chartShowCategoryBtn');
+  if (showCatBtn) {
+    showCatBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      session.chartShowAll = false;
+      renderPieChart();
+    });
+  }
 }
 
 export function renderPieChart() {
@@ -202,9 +231,12 @@ export function renderPieChart() {
   }
 
   box.innerHTML = '';
-  let items = [], title = '';
+  let items = [];
+  let title = '';
+  let isCategoryView = false;
 
-  if (session.activeCategoryId) {
+  if (session.activeCategoryId && !session.chartShowAll) {
+    isCategoryView = true;
     const cat = state.categories.find(c => c.id === session.activeCategoryId);
     title = cat ? cat.name : 'Класс';
 
@@ -222,7 +254,7 @@ export function renderPieChart() {
 
     let rawItems = state.categories.map(cat => {
       const sum = state.assets.filter(a => a.categoryId === cat.id).reduce((s, a) => s + getAssetValue(a), 0);
-      return { name: cat.name, value: sum, type: getCategoryType(cat) };
+      return { id: cat.id, name: cat.name, value: sum, type: getCategoryType(cat) };
     });
 
     rawItems = rawItems.filter(x => x.value > 0).sort((a, b) => b.value - a.value);
@@ -233,36 +265,57 @@ export function renderPieChart() {
     }));
   }
 
+  const total = items.reduce((s, x) => s + x.value, 0);
+
+  let titleHtml = `<div class="pie-chart-title">Распределение: <b>${title}</b>`;
+  if (session.activeCategoryId) {
+    if (isCategoryView) {
+      titleHtml += ` <button class="chart-reset-btn" id="chartShowAllBtn">Показать все классы</button>`;
+    } else {
+      const activeCat = state.categories.find(c => c.id === session.activeCategoryId);
+      const activeName = activeCat ? activeCat.name : 'категория';
+      titleHtml += ` <button class="chart-reset-btn" id="chartShowCategoryBtn">Показать «${activeName}»</button>`;
+    }
+  }
+  titleHtml += ` · Всего: <b>${fmtRubCompact(total)}</b></div>`;
+
   if (items.length === 0) {
-    box.innerHTML = `<div class="pie-chart-title">Распределение: <b>${title}</b></div><div class="empty-chart">Нет данных</div>`;
+    box.innerHTML = titleHtml + `<div class="empty-chart">Нет данных</div>`;
+    attachChartButtons(box);
     return;
   }
 
-  const total = items.reduce((s, x) => s + x.value, 0);
   const size = 280, cx = size / 2, cy = size / 2, radius = 116, inner = 68;
+  const clickable = !isCategoryView;
 
   let startAngle = -Math.PI / 2, paths = '';
   items.forEach((item) => {
     const angle = (item.value / total) * Math.PI * 2;
     const endAngle = startAngle + angle;
     const color = item.color;
+    const catAttr = clickable && item.id ? ` data-cat-id="${item.id}"` : '';
+    const cursorStyle = clickable && item.id ? ` style="cursor:pointer"` : '';
+
     if (angle >= Math.PI * 2 - 0.0001) {
-      paths += `<circle cx="${cx}" cy="${cy}" r="${(radius + inner) / 2}" fill="none" stroke="${color}" stroke-width="${radius - inner}" />`;
+      paths += `<circle cx="${cx}" cy="${cy}" r="${(radius + inner) / 2}" fill="none" stroke="${color}" stroke-width="${radius - inner}"${catAttr}${cursorStyle} />`;
     } else {
       const x1 = cx + radius * Math.cos(startAngle), y1 = cy + radius * Math.sin(startAngle);
       const x2 = cx + radius * Math.cos(endAngle), y2 = cy + radius * Math.sin(endAngle);
       const x3 = cx + inner * Math.cos(endAngle), y3 = cy + inner * Math.sin(endAngle);
       const x4 = cx + inner * Math.cos(startAngle), y4 = cy + inner * Math.sin(startAngle);
       const large = angle > Math.PI ? 1 : 0;
-      paths += `<path d="M ${x1} ${y1} A ${radius} ${radius} 0 ${large} 1 ${x2} ${y2} L ${x3} ${y3} A ${inner} ${inner} 0 ${large} 0 ${x4} ${y4} Z" fill="${color}" />`;
+      paths += `<path d="M ${x1} ${y1} A ${radius} ${radius} 0 ${large} 1 ${x2} ${y2} L ${x3} ${y3} A ${inner} ${inner} 0 ${large} 0 ${x4} ${y4} Z" fill="${color}"${catAttr}${cursorStyle} />`;
     }
     startAngle = endAngle;
   });
 
   const svg = `<svg viewBox="0 0 ${size} ${size}" width="${size}" height="${size}">${paths}</svg>`;
+
   const legend = items.map((item) => {
     const pct = (item.value / total * 100).toFixed(1);
-    return `<div class="legend-row">
+    const clickableClass = clickable && item.id ? ' pie-legend-clickable' : '';
+    const catAttr = clickable && item.id ? ` data-cat-id="${item.id}"` : '';
+    return `<div class="legend-row${clickableClass}"${catAttr}>
       <span class="legend-color" style="background:${item.color};"></span>
       <span class="legend-name">${item.name}</span>
       <span class="legend-value">${fmtRubCompact(item.value)}</span>
@@ -271,9 +324,21 @@ export function renderPieChart() {
   }).join('');
 
   box.innerHTML = `
-    <div class="pie-chart-title">Распределение: <b>${title}</b> · Всего: <b>${fmtRubCompact(total)}</b></div>
+    ${titleHtml}
     <div class="pie-chart-body">
       <div class="pie-chart-svg-wrap">${svg}</div>
       <div class="pie-chart-legend">${legend}</div>
     </div>`;
+
+  attachChartButtons(box);
+
+  if (clickable) {
+    box.querySelectorAll('[data-cat-id]').forEach(el => {
+      el.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const cid = el.getAttribute('data-cat-id');
+        if (cid) selectCategoryFromChart(cid);
+      });
+    });
+  }
 }
