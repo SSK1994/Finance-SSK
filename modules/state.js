@@ -18,7 +18,7 @@ export const state = {
   expenses: { months: [] }
 };
 
-export const session = { activeCategoryId: null, currentUser: null };
+export const session = { activeCategoryId: null, currentUser: null, chartShowAll: false };
 
 export function uid() {
   return 'id_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7);
