@@ -211,6 +211,35 @@ function attachChartButtons(box) {
   }
 }
 
+// Дневное изменение в рублях: значение × процент / 100
+function calcAssetDayChangeRub(asset) {
+  const pct = getAssetChangePct(asset);
+  if (pct == null) return null;
+  return getAssetValue(asset) * pct / 100;
+}
+
+// Дневное изменение по классу (сумма по активам). null, если ни у одного актива нет данных
+function calcCategoryDayChangeRub(catId) {
+  const assets = state.assets.filter(a => a.categoryId === catId);
+  let total = 0;
+  let hasAny = false;
+  assets.forEach(a => {
+    const c = calcAssetDayChangeRub(a);
+    if (c != null) {
+      total += c;
+      hasAny = true;
+    }
+  });
+  return hasAny ? total : null;
+}
+
+function fmtChangeRub(val) {
+  if (val == null) return { text: '', cls: '' };
+  const cls = val > 0 ? 'positive' : (val < 0 ? 'negative' : '');
+  const sign = val > 0 ? '+' : '';
+  return { text: sign + fmtRubCompact(val), cls };
+}
+
 export function renderPieChart() {
   const box = document.getElementById('pieChartContainer');
   if (!box) return;
@@ -233,7 +262,11 @@ export function renderPieChart() {
     title = cat ? cat.name : 'Класс';
 
     let rawItems = state.assets.filter(a => a.categoryId === session.activeCategoryId)
-      .map(a => ({ name: a.name || a.ticker || '—', value: getAssetValue(a) }));
+      .map(a => ({
+        name: a.name || a.ticker || '—',
+        value: getAssetValue(a),
+        changeValue: calcAssetDayChangeRub(a)
+      }));
 
     rawItems = rawItems.filter(x => x.value > 0).sort((a, b) => b.value - a.value);
 
@@ -246,7 +279,13 @@ export function renderPieChart() {
 
     let rawItems = state.categories.map(cat => {
       const sum = state.assets.filter(a => a.categoryId === cat.id).reduce((s, a) => s + getAssetValue(a), 0);
-      return { id: cat.id, name: cat.name, value: sum, type: getCategoryType(cat) };
+      return {
+        id: cat.id,
+        name: cat.name,
+        value: sum,
+        type: getCategoryType(cat),
+        changeValue: calcCategoryDayChangeRub(cat.id)
+      };
     });
 
     rawItems = rawItems.filter(x => x.value > 0).sort((a, b) => b.value - a.value);
@@ -260,7 +299,6 @@ export function renderPieChart() {
   const total = items.reduce((s, x) => s + x.value, 0);
 
   let titleHtml = `<div class="pie-chart-title">Распределение: <b>${title}</b>`;
-  // Кнопка «Показать все классы» — только когда диаграмма показывает состав раскрытой категории
   if (isCategoryView) {
     titleHtml += ` <button class="chart-reset-btn" id="chartShowAllBtn">Показать все классы</button>`;
   }
@@ -302,10 +340,13 @@ export function renderPieChart() {
     const pct = (item.value / total * 100).toFixed(1);
     const clickableClass = clickable && item.id ? ' pie-legend-clickable' : '';
     const catAttr = clickable && item.id ? ` data-cat-id="${item.id}"` : '';
+    const chg = fmtChangeRub(item.changeValue);
+    const chgHtml = chg.text ? `<span class="legend-change ${chg.cls}">${chg.text}</span>` : `<span class="legend-change"></span>`;
     return `<div class="legend-row${clickableClass}"${catAttr}>
       <span class="legend-color" style="background:${item.color};"></span>
       <span class="legend-name">${item.name}</span>
       <span class="legend-value">${fmtRubCompact(item.value)}</span>
+      ${chgHtml}
       <span class="legend-pct">${pct}%</span>
     </div>`;
   }).join('');
