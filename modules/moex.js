@@ -73,7 +73,7 @@ async function fetchAllStockPrices(tickers) {
         errors.push(`${ticker}: ${e.message}`);
       }
     }
-    await sleep(150);
+    await sleep(150); 
   }
   return { prices, errors };
 }
@@ -104,18 +104,27 @@ async function fetchBondData(ticker, type) {
   };
 }
 
+// Курсы ЦБ с зеркала cbr-xml-daily.ru. Возвращаем сегодняшние и вчерашние (Previous).
 async function fetchCbrRates() {
   const resp = await fetch('https://www.cbr-xml-daily.ru/daily_json.js', { cache: 'no-store' });
   if (!resp.ok) throw new Error('HTTP ' + resp.status);
 
   const data = await resp.json();
-  const rates = { USD: null, CNY: null, date: data.Date };
+  const rates = { USD: null, CNY: null, prevUSD: null, prevCNY: null, date: data.Date };
 
   if (data.Valute && data.Valute.USD) {
-    rates.USD = data.Valute.USD.Value / (data.Valute.USD.Nominal || 1);
+    const nominal = data.Valute.USD.Nominal || 1;
+    rates.USD = data.Valute.USD.Value / nominal;
+    if (data.Valute.USD.Previous != null) {
+      rates.prevUSD = data.Valute.USD.Previous / nominal;
+    }
   }
   if (data.Valute && data.Valute.CNY) {
-    rates.CNY = data.Valute.CNY.Value / (data.Valute.CNY.Nominal || 1);
+    const nominal = data.Valute.CNY.Nominal || 1;
+    rates.CNY = data.Valute.CNY.Value / nominal;
+    if (data.Valute.CNY.Previous != null) {
+      rates.prevCNY = data.Valute.CNY.Previous / nominal;
+    }
   }
 
   if (rates.USD == null && rates.CNY == null) throw new Error('в ответе нет USD/CNY');
@@ -169,11 +178,22 @@ export async function refreshPrices() {
     }
 
     setStatus('Загрузка курсов ЦБ...');
+    let cbrPrevRates = { USD: null, CNY: null };
     try {
       const nr = await fetchCbrRates();
-      if (state.rates.date !== nr.date && state.rates.USD != null) {
+      cbrPrevRates = { USD: nr.prevUSD, CNY: nr.prevCNY };
+
+      // prevRates для дневного изменения валютных активов:
+      // если у ЦБ есть поле Previous — используем его, иначе старый state.rates
+      if (nr.prevUSD != null || nr.prevCNY != null) {
+        state.prevRates = {
+          USD: nr.prevUSD ?? state.rates.USD ?? null,
+          CNY: nr.prevCNY ?? state.rates.CNY ?? null
+        };
+      } else if (state.rates.date !== nr.date && state.rates.USD != null) {
         state.prevRates = { USD: state.rates.USD, CNY: state.rates.CNY ?? null };
       }
+
       state.rates = { USD: nr.USD ?? state.rates.USD ?? null, CNY: nr.CNY ?? state.rates.CNY ?? null, date: nr.date };
     } catch (e) { problems.push('Курсы ЦБ: ' + e.message); }
 
@@ -192,8 +212,28 @@ export async function refreshPrices() {
 
         const accrued = d.accruedInt ?? 0;
         const fullPriceRub = (d.price * fv / 100) * rate + accrued;
+
+        // Дневное изменение
         let changePct = null;
-        if (!d.priceIsPrev && d.prevPrice) changePct = (d.price - d.prevPrice) / d.prevPrice * 100;
+        if (!d.priceIsPrev && d.prevPrice) {
+          if (asset.type === 'currency_bond') {
+            // Для валютных облигаций: (a*b − c*d) / (c*d) × 100,
+            // где a, c — цена сегодня и на закрытие вчера (% от номинала),
+            // b, d — курс сегодня и вчера.
+            const cur = asset.bondCurrency || 'USD';
+            const rateToday = state.rates[cur];
+            const ratePrev = cbrPrevRates[cur] ?? state.prevRates[cur] ?? rateToday;
+            if (rateToday != null && ratePrev != null && ratePrev > 0) {
+              const valToday = d.price * rateToday;
+              const valPrev = d.prevPrice * ratePrev;
+              if (valPrev > 0) {
+                changePct = (valToday - valPrev) / valPrev * 100;
+              }
+            }
+          } else {
+            changePct = (d.price - d.prevPrice) / d.prevPrice * 100;
+          }
+        }
 
         state.lastPrices[asset.id] = {
           price: d.price, prevPriceInPct: d.prevPrice ?? null,
@@ -223,6 +263,5 @@ export async function refreshPrices() {
     refreshing = false;
     if (btn) btn.disabled = false;
     render();
-    // loadingScreen здесь НЕ трогаем — он уже скрыт после загрузки данных из Firebase
   }
 }
