@@ -114,10 +114,13 @@ h1 { font-size: 24px; margin-bottom: 16px; color: #fff; }
 .legend-color { width: 12px; height: 12px; border-radius: 3px; flex-shrink: 0; }
 .legend-name { flex: 1; }
 .legend-value { color: #aaa; font-size: 12px; white-space: nowrap; }
+.legend-change { font-size: 12px; min-width: 78px; text-align: right; white-space: nowrap; color: #888; }
+.legend-change.positive { color: #4caf50; }
+.legend-change.negative { color: #f44336; }
 .legend-pct { color: #7eb8ff; font-size: 12px; min-width: 48px; text-align: right; white-space: nowrap; }
 .empty-chart { color: #666; text-align: center; padding: 20px; font-size: 14px; }
 
-/* НОВЫЕ СТИЛИ ДЛЯ КЛИКАБЕЛЬНОЙ ДИАГРАММЫ */
+/* Кликабельная легенда диаграммы */
 .chart-reset-btn {
   background: #2a3a6a;
   color: #7eb8ff;
