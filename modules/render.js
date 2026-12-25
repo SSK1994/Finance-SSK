@@ -233,11 +233,24 @@ function calcCategoryDayChangeRub(catId) {
   return hasAny ? total : null;
 }
 
-function fmtChangeRub(val) {
+// Форматирование дневного изменения (всегда в тыс. ₽):
+// decimals = 0 → целые тысячи (для «Все классы»)
+// decimals = 1 → десятые тысячи (внутри категории)
+// Малые значения округляются до +0 тыс ₽ / −0 тыс ₽.
+function fmtChangeRub(val, decimals = 0) {
   if (val == null) return { text: '', cls: '' };
   const cls = val > 0 ? 'positive' : (val < 0 ? 'negative' : '');
-  const sign = val > 0 ? '+' : '';
-  return { text: sign + fmtRubCompact(val), cls };
+  const sign = val > 0 ? '+' : (val < 0 ? '−' : '');
+  const abs = Math.abs(val);
+
+  const thousands = abs / 1000;
+  let numStr;
+  if (decimals === 0) {
+    numStr = Math.round(thousands).toString();
+  } else {
+    numStr = (Math.round(thousands * 10) / 10).toFixed(1).replace('.', ',');
+  }
+  return { text: sign + numStr + ' тыс ₽', cls };
 }
 
 export function renderPieChart() {
@@ -340,7 +353,7 @@ export function renderPieChart() {
     const pct = (item.value / total * 100).toFixed(1);
     const clickableClass = clickable && item.id ? ' pie-legend-clickable' : '';
     const catAttr = clickable && item.id ? ` data-cat-id="${item.id}"` : '';
-    const chg = fmtChangeRub(item.changeValue);
+    const chg = fmtChangeRub(item.changeValue, isCategoryView ? 1 : 0);
     const chgHtml = chg.text ? `<span class="legend-change ${chg.cls}">${chg.text}</span>` : `<span class="legend-change"></span>`;
     return `<div class="legend-row${clickableClass}"${catAttr}>
       <span class="legend-color" style="background:${item.color};"></span>
