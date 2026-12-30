@@ -52,7 +52,6 @@ export const MONTH_NAMES = [
 
 export const MONTH_SHORT = ['Янв','Фев','Мар','Апр','Май','Июн','Июл','Авг','Сен','Окт','Ноя','Дек'];
 
-// ==== Helpers ====
 export function ensureExpenses() {
   if (!state.expenses) state.expenses = { months: [] };
   if (!state.expenses.months) state.expenses.months = [];
@@ -83,7 +82,6 @@ export function ensureAllMonths() {
   ensureExpenses();
   let changed = false;
 
-  // Удаляем 2021 год
   const beforeLen = state.expenses.months.length;
   state.expenses.months = state.expenses.months.filter(m => m.year !== 2021);
   if (state.expenses.months.length !== beforeLen) changed = true;
@@ -177,7 +175,6 @@ export function closeModal(id) {
   if (el) el.classList.remove('active');
 }
 
-// ==== Глобальный тултип ====
 function getTooltip() {
   let t = document.getElementById('globalChartTooltip');
   if (!t) {
@@ -228,11 +225,11 @@ export function showCommentTooltipForCell(cell) {
   showTooltipAt(text, rect.left + rect.width / 2, rect.bottom + 8);
 }
 
-// ==== Формулы ====
 export function parseFormula(input) {
   if (input == null) return 0;
   let s = String(input).trim();
   if (s === '') return 0;
+  if (s.startsWith('=')) s = s.slice(1);
   s = s.replace(/,/g, '.').replace(/\s+/g, '');
   if (!/^[0-9+\-*/().]+$/.test(s)) return null;
   let pos = 0;
