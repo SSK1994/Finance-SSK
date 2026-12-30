@@ -76,6 +76,7 @@ function parseDepositAmount(input) {
   return fv * mult;
 }
 
+// Отображение даты "12 июня"
 function formatDateDisplay(iso) {
   if (!iso) return '';
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
@@ -83,6 +84,32 @@ function formatDateDisplay(iso) {
   const day = parseInt(m[3], 10);
   const month = parseInt(m[2], 10) - 1;
   return `${day} ${MONTHS_GEN[month]}`;
+}
+
+// Показ в поле ввода "12.06" (без года)
+function formatDateInput(iso) {
+  if (!iso) return '';
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
+  if (!m) return iso;
+  const day = parseInt(m[3], 10);
+  const month = parseInt(m[2], 10);
+  const dd = String(day).padStart(2, '0');
+  const mm = String(month).padStart(2, '0');
+  return `${dd}.${mm}`;
+}
+
+// Парсинг "12.06", "12,6", "12/06", "12-06" → ISO с годом года вклада
+function parseDateInput(input, year) {
+  if (!input) return '';
+  const m = /^(\d{1,2})[.\/, -](\d{1,2})$/.exec(String(input).trim());
+  if (!m) return '';
+  const day = parseInt(m[1], 10);
+  const month = parseInt(m[2], 10);
+  if (month < 1 || month > 12) return '';
+  if (day < 1 || day > 31) return '';
+  const dd = String(day).padStart(2, '0');
+  const mm = String(month).padStart(2, '0');
+  return `${year}-${mm}-${dd}`;
 }
 
 function renderEntriesHtml(year, person) {
@@ -116,6 +143,13 @@ function renderEntriesHtml(year, person) {
   }).join('') + `</div>`;
 }
 
+function renderRemainingHtml(year, person, sum) {
+  if (year !== 2027) return '';
+  const remain = 160000 - sum;
+  const cls = remain < 0 ? ' negative' : '';
+  return `<span class="deposit-remaining${cls}">Доступный остаток: ${fmtMoney(remain)}</span>`;
+}
+
 export function renderDepositsPage() {
   ensureDeposits();
   const container = document.getElementById('depositsContainer');
@@ -145,11 +179,17 @@ export function renderDepositsPage() {
       <td></td>
       <td class="deposit-details-cell">
         ${renderEntriesHtml(year, 'sergey')}
-        <div class="deposit-add-wrap"><button class="btn-plus" onclick="openDepositEntryModal(${year}, 'sergey')">+</button></div>
+        <div class="deposit-add-wrap">
+          <button class="btn-plus" onclick="openDepositEntryModal(${year}, 'sergey')">+</button>
+          ${renderRemainingHtml(year, 'sergey', sSum)}
+        </div>
       </td>
       <td class="deposit-details-cell">
         ${renderEntriesHtml(year, 'olya')}
-        <div class="deposit-add-wrap"><button class="btn-plus" onclick="openDepositEntryModal(${year}, 'olya')">+</button></div>
+        <div class="deposit-add-wrap">
+          <button class="btn-plus" onclick="openDepositEntryModal(${year}, 'olya')">+</button>
+          ${renderRemainingHtml(year, 'olya', oSum)}
+        </div>
       </td>
       <td></td>
     </tr>`;
@@ -221,7 +261,7 @@ export function openDepositEntryModal(year, person, id = null) {
       modalTitle.textContent = 'Редактировать вклад';
       document.getElementById('depositBankInput').value = entry.bank || '';
       document.getElementById('depositAmountInput').value = entry.amount ? fmtDepositAmount(entry.amount) : '';
-      document.getElementById('depositMaturityInput').value = entry.maturityDate || '';
+      document.getElementById('depositMaturityInput').value = formatDateInput(entry.maturityDate);
       document.getElementById('depositPercentInput').value = entry.percent || '';
       document.getElementById('depositInterestAtEndInput').checked = entry.interestAtEnd !== false;
       document.getElementById('depositMonthlyInput').value = entry.monthlyInterest || '';
@@ -248,7 +288,8 @@ export function saveDepositEntry() {
 
   const amountRaw = document.getElementById('depositAmountInput').value;
   const amount = parseDepositAmount(amountRaw);
-  const maturityDate = document.getElementById('depositMaturityInput').value;
+  const maturityRaw = document.getElementById('depositMaturityInput').value;
+  const maturityDate = parseDateInput(maturityRaw, depositContext.year);
   const percentRaw = document.getElementById('depositPercentInput').value;
   const percent = parseFormula(percentRaw);
   const interestAtEnd = document.getElementById('depositInterestAtEndInput').checked;
@@ -256,6 +297,7 @@ export function saveDepositEntry() {
   const monthlyInterest = interestAtEnd ? 0 : parseFormula(monthlyRaw);
 
   if (amount === null) return alert('Некорректная сумма вклада');
+  if (maturityRaw && !maturityDate) return alert('Укажите дату в формате дд.мм (например, 12.06)');
   if (percent === null) return alert('Некорректная величина процентов');
   if (!interestAtEnd && monthlyInterest === null) return alert('Некорректные проценты в месяц');
 
