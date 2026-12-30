@@ -38,6 +38,8 @@
       <div class="tab-nav">
         <button class="nav-tab active" data-tab="portfolio" onclick="switchTab('portfolio')">Активы</button>
         <button class="nav-tab" data-tab="expenses" onclick="switchTab('expenses')">Траты</button>
+        <button class="nav-tab" data-tab="broker" onclick="switchTab('broker')">Брокерские счета</button>
+        <button class="nav-tab" data-tab="deposits" onclick="switchTab('deposits')">Вклады</button>
       </div>
     </div>
 
@@ -67,6 +69,14 @@
         <div id="expensesChartLegend" class="chart-legend"></div>
       </div>
       <div id="expensesContainer"></div>
+    </div>
+
+    <div id="brokerPage" class="hidden">
+      <div id="brokerAccountsContainer"></div>
+    </div>
+
+    <div id="depositsPage" class="hidden">
+      <div id="depositsContainer"></div>
     </div>
   </div>
 
@@ -160,6 +170,40 @@
       <div class="modal-actions">
         <button class="btn btn-secondary" onclick="closeModal('accountsModal')">Отмена</button>
         <button class="btn" onclick="saveAccountsForm()">Сохранить</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Модалка брокерского счёта -->
+  <div class="modal-overlay" id="brokerAccountModal">
+    <div class="modal">
+      <h3 id="brokerAccountModalTitle">Редактировать счёт</h3>
+      <label>Пополнения</label>
+      <input type="text" inputmode="decimal" id="brokerDepositsInput" placeholder="0">
+      <label>Выводы</label>
+      <input type="text" inputmode="decimal" id="brokerWithdrawalsInput" placeholder="0">
+      <label>Корректировка</label>
+      <input type="text" inputmode="decimal" id="brokerAdjustmentInput" placeholder="0">
+      <label>Дата внесения</label>
+      <input type="text" id="brokerDateInput" placeholder="Например: 23 июля">
+      <div class="modal-actions">
+        <button class="btn btn-secondary" onclick="closeModal('brokerAccountModal')">Отмена</button>
+        <button class="btn" onclick="saveBrokerAccount()">Сохранить</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Модалка вклада -->
+  <div class="modal-overlay" id="depositEntryModal">
+    <div class="modal">
+      <h3 id="depositEntryModalTitle">Новый вклад</h3>
+      <label>Название вклада</label>
+      <input type="text" id="depositNameInput" placeholder="Например: Тинькофф 2024">
+      <label>Процент (сумма, ₽)</label>
+      <input type="text" inputmode="decimal" id="depositPercentInput" placeholder="0">
+      <div class="modal-actions">
+        <button class="btn btn-secondary" onclick="closeModal('depositEntryModal')">Отмена</button>
+        <button class="btn" onclick="saveDepositEntry()">Сохранить</button>
       </div>
     </div>
   </div>
