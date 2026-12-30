@@ -6,6 +6,13 @@
   <title>Мои активы</title>
   <meta name="theme-color" content="#1a1a2e">
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <script>
+    try {
+      if (localStorage.getItem('theme') === 'light') {
+        document.documentElement.classList.add('light');
+      }
+    } catch (e) {}
+  </script>
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -40,13 +47,16 @@
         <button class="nav-tab" data-tab="expenses" onclick="switchTab('expenses')">Траты</button>
         <button class="nav-tab" data-tab="deposits" onclick="switchTab('deposits')">Счета</button>
       </div>
+      <div class="topbar-right">
+        <button class="theme-toggle" id="themeToggle" onclick="toggleTheme()" title="Переключить тему">🌙</button>
+      </div>
     </div>
 
     <div id="portfolioPage">
       <div class="summary">
         <div class="summary-label">Общая стоимость</div>
         <div class="total" id="totalValue">— ₽</div>
-        <div class="capital-in-expenses" id="capitalInExpenses" style="font-size:13px; color:#7eb8ff; margin-top:6px;"></div>
+        <div class="capital-in-expenses" id="capitalInExpenses"></div>
         <div class="summary-label" style="margin-top:14px;">Изменение за день</div>
         <div class="change" id="dailyChange">—</div>
         <div class="rates" id="ratesInfo"></div>
@@ -100,7 +110,7 @@
   <div class="modal-overlay" id="assetModal">
     <div class="modal">
       <h3 id="assetModalTitle">Новый актив</h3>
-      <div id="assetCategoryHint" style="font-size:13px;color:#7eb8ff;margin-bottom:8px;"></div>
+      <div id="assetCategoryHint" class="asset-category-hint"></div>
       <label>Название</label>
       <input type="text" id="assetNameInput" placeholder="Например: Сбербанк, Вклад Тинькофф">
       <div id="tickerFields">
