@@ -7,17 +7,17 @@ import {
   exportData
 } from './modules/ui.js';
 import { renderExpensesPage } from './modules/expenses.js';
-import { renderBrokerAccountsPage } from './modules/broker-accounts.js';
 import { renderDepositsPage } from './modules/deposits.js';
 
 let currentTab = 'portfolio';
 
 window.switchTab = function(tab) {
+  if (tab === 'broker') tab = 'deposits';
   currentTab = tab;
+
   const pages = {
     portfolio: document.getElementById('portfolioPage'),
     expenses: document.getElementById('expensesPage'),
-    broker: document.getElementById('brokerPage'),
     deposits: document.getElementById('depositsPage')
   };
   Object.values(pages).forEach(p => p && p.classList.add('hidden'));
@@ -29,8 +29,6 @@ window.switchTab = function(tab) {
 
   if (tab === 'expenses') {
     renderExpensesPage();
-  } else if (tab === 'broker') {
-    renderBrokerAccountsPage();
   } else if (tab === 'deposits') {
     renderDepositsPage();
   } else {
@@ -56,13 +54,13 @@ window.addEventListener('financeDataLoaded', () => {
   setTimeout(() => {
     refreshPrices();
     if (currentTab === 'expenses') renderExpensesPage();
-    if (currentTab === 'broker') renderBrokerAccountsPage();
     if (currentTab === 'deposits') renderDepositsPage();
   }, 100);
 });
 
-const initialHash = (location.hash || '').replace('#', '');
-if (['expenses', 'broker', 'deposits'].includes(initialHash)) {
+let initialHash = (location.hash || '').replace('#', '');
+if (initialHash === 'broker') initialHash = 'deposits';
+if (['expenses', 'deposits'].includes(initialHash)) {
   switchTab(initialHash);
 } else {
   switchTab('portfolio');
