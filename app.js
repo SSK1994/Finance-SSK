@@ -40,7 +40,6 @@ window.switchTab = function(tab) {
   } catch (e) {}
 };
 
-// ==== Переключение темы ====
 window.toggleTheme = function() {
   const html = document.documentElement;
   const isLight = html.classList.toggle('light');
@@ -86,7 +85,8 @@ initAuthListener();
 
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('sw.js')
+    navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' })
+      .then((reg) => { reg.update(); })
       .catch(err => console.log('SW registration failed:', err));
   });
 }
