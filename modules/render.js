@@ -136,7 +136,7 @@ export function render() {
     header.className = 'category-header' + (isOpen ? ' open' : '');
     header.dataset.catId = cat.id;
     header.innerHTML = `
-      <span class="name">${cat.name} <span style="color:#666;font-weight:400;font-size:13px">(${catAssets.length})</span></span>
+      <span class="name">${cat.name} <span class="category-count">(${catAssets.length})</span></span>
       <div class="header-right">
         <button class="btn-plus" onclick="event.stopPropagation(); openAddAsset('${cat.id}')" title="Добавить актив">+</button>
         <span class="arrow">▼</span>
@@ -211,14 +211,12 @@ function attachChartButtons(box) {
   }
 }
 
-// Дневное изменение в рублях: значение × процент / 100
 function calcAssetDayChangeRub(asset) {
   const pct = getAssetChangePct(asset);
   if (pct == null) return null;
   return getAssetValue(asset) * pct / 100;
 }
 
-// Дневное изменение по классу (сумма по активам). null, если ни у одного актива нет данных
 function calcCategoryDayChangeRub(catId) {
   const assets = state.assets.filter(a => a.categoryId === catId);
   let total = 0;
@@ -233,10 +231,6 @@ function calcCategoryDayChangeRub(catId) {
   return hasAny ? total : null;
 }
 
-// Форматирование дневного изменения (всегда в тыс. ₽):
-// decimals = 0 → целые тысячи (для «Все классы»)
-// decimals = 1 → десятые тысячи (внутри категории)
-// Малые значения округляются до +0 тыс ₽ / −0 тыс ₽.
 function fmtChangeRub(val, decimals = 0) {
   if (val == null) return { text: '', cls: '' };
   const cls = val > 0 ? 'positive' : (val < 0 ? 'negative' : '');
