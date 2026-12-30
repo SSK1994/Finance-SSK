@@ -246,33 +246,35 @@ h1 { font-size: 24px; margin-bottom: 16px; color: var(--text-strong); }
 .deposits-table { table-layout: fixed; width: 100%; }
 .deposits-table th, .deposits-table td { text-align: center; }
 .deposits-table th { font-weight: 700; }
-.deposits-table th:first-child,
-.deposits-table td:first-child {
+.deposits-table:not(.taxes-table) th:first-child,
+.deposits-table:not(.taxes-table) td:first-child {
   width: 70px;
   text-align: left;
   padding-left: 12px;
 }
-.deposits-table th:last-child,
-.deposits-table td:last-child {
+.deposits-table:not(.taxes-table) th:last-child,
+.deposits-table:not(.taxes-table) td:last-child {
   width: 130px;
 }
 
 /* Исправление выравнивания для таблицы «Налоги и вычеты» */
 .taxes-table { table-layout: fixed; width: 100%; }
-.taxes-table th { text-align: center; }
-.taxes-table th:first-child { text-align: center; padding-left: 8px; }
-.taxes-table th.deposit-year-col { text-align: left; padding-left: 12px; }
-.taxes-table td:first-child { text-align: left; padding-left: 12px; }
-
-.taxes-table th:nth-child(2),
-.taxes-table td:nth-child(2),
-.taxes-table th:nth-child(3),
-.taxes-table td:nth-child(3),
-.taxes-table th:nth-child(4),
-.taxes-table td:nth-child(4),
-.taxes-table th:nth-child(5),
-.taxes-table td:nth-child(5) {
+.taxes-table th,
+.taxes-table td { text-align: center; }
+.taxes-table th:first-child,
+.taxes-table th.deposit-year-col {
+  width: 70px;
   text-align: center;
+  padding-left: 8px;
+}
+.taxes-table td:first-child {
+  width: 70px;
+  text-align: left;
+  padding-left: 12px;
+}
+.taxes-table th:last-child,
+.taxes-table td:last-child {
+  width: auto;
 }
 
 .taxes-table th[colspan] { background: var(--surface-2); }
@@ -394,7 +396,8 @@ html.light .deposit-year-row { background: var(--surface); }
 
   /* Таблица вкладов — горизонтальная прокрутка, чтобы не было наезда текста */
   .expenses-table-wrap { -webkit-overflow-scrolling: touch; }
-  .deposits-table { min-width: 620px; }
+  .deposits-table:not(.taxes-table) { min-width: 620px; }
+  .taxes-table { min-width: 0; }
 
   .bank-grid { grid-template-columns: 1fr; }
   .broker-table { font-size: 12px; }
