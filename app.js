@@ -7,25 +7,34 @@ import {
   exportData
 } from './modules/ui.js';
 import { renderExpensesPage } from './modules/expenses.js';
+import { renderBrokerAccountsPage } from './modules/broker-accounts.js';
+import { renderDepositsPage } from './modules/deposits.js';
 
 let currentTab = 'portfolio';
 
 window.switchTab = function(tab) {
   currentTab = tab;
-  const portfolioPage = document.getElementById('portfolioPage');
-  const expensesPage = document.getElementById('expensesPage');
+  const pages = {
+    portfolio: document.getElementById('portfolioPage'),
+    expenses: document.getElementById('expensesPage'),
+    broker: document.getElementById('brokerPage'),
+    deposits: document.getElementById('depositsPage')
+  };
+  Object.values(pages).forEach(p => p && p.classList.add('hidden'));
+  if (pages[tab]) pages[tab].classList.remove('hidden');
+
   document.querySelectorAll('.nav-tab').forEach(t => {
     t.classList.toggle('active', t.dataset.tab === tab);
   });
 
   if (tab === 'expenses') {
-    portfolioPage.classList.add('hidden');
-    expensesPage.classList.remove('hidden');
     renderExpensesPage();
+  } else if (tab === 'broker') {
+    renderBrokerAccountsPage();
+  } else if (tab === 'deposits') {
+    renderDepositsPage();
   } else {
-    portfolioPage.classList.remove('hidden');
-    expensesPage.classList.add('hidden');
-    render(); // обновляет строку «мес. трат» после редактирования расходов
+    render();
   }
 
   try {
@@ -46,15 +55,15 @@ startLoadingTimer();
 window.addEventListener('financeDataLoaded', () => {
   setTimeout(() => {
     refreshPrices();
-    if (currentTab === 'expenses') {
-      renderExpensesPage();
-    }
+    if (currentTab === 'expenses') renderExpensesPage();
+    if (currentTab === 'broker') renderBrokerAccountsPage();
+    if (currentTab === 'deposits') renderDepositsPage();
   }, 100);
 });
 
 const initialHash = (location.hash || '').replace('#', '');
-if (initialHash === 'expenses') {
-  switchTab('expenses');
+if (['expenses', 'broker', 'deposits'].includes(initialHash)) {
+  switchTab(initialHash);
 } else {
   switchTab('portfolio');
 }
