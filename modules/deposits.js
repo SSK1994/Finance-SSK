@@ -3,11 +3,13 @@ import { saveCloudData } from './firebase.js';
 import { parseFormula, showModal, closeModal, escapeHtml } from './expenses-core.js';
 
 const YEARS = [2021, 2022, 2023, 2024, 2025, 2026, 2027];
+const TAX_YEARS = [2022, 2023, 2024, 2025, 2026, 2027];
 
 const MONTHS_GEN = ['января','февраля','марта','апреля','мая','июня','июля','августа','сентября','октября','ноября','декабря'];
 
 let editingDepositId = null;
 let depositContext = { year: null, person: null };
+let editingTaxYear = null;
 
 function ensureDeposits() {
   if (!state.deposits) state.deposits = [];
@@ -18,6 +20,17 @@ function ensureDeposits() {
     if (d.percent === undefined) d.percent = 0;
     if (d.interestAtEnd === undefined) d.interestAtEnd = true;
     if (d.monthlyInterest === undefined) d.monthlyInterest = 0;
+  });
+
+  if (!state.depositTaxes) state.depositTaxes = {};
+  TAX_YEARS.forEach(y => {
+    const key = String(y);
+    if (!state.depositTaxes[key]) {
+      state.depositTaxes[key] = {
+        sergey: { deduction: 0, tax: 0 },
+        olya: { deduction: 0, tax: 0 }
+      };
+    }
   });
 }
 
@@ -31,6 +44,18 @@ function sumBy(year, person) {
 
 function totalByPerson(person) {
   return state.deposits.filter(d => d.person === person).reduce((s, d) => s + (Number(d.percent) || 0), 0);
+}
+
+function getTax(year, person) {
+  ensureDeposits();
+  const key = String(year);
+  if (!state.depositTaxes[key]) {
+    state.depositTaxes[key] = {
+      sergey: { deduction: 0, tax: 0 },
+      olya: { deduction: 0, tax: 0 }
+    };
+  }
+  return state.depositTaxes[key][person] || { deduction: 0, tax: 0 };
 }
 
 function fmtMoney(n) {
@@ -76,7 +101,6 @@ function parseDepositAmount(input) {
   return fv * mult;
 }
 
-// Отображение даты "12 июня"
 function formatDateDisplay(iso) {
   if (!iso) return '';
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
@@ -86,7 +110,6 @@ function formatDateDisplay(iso) {
   return `${day} ${MONTHS_GEN[month]}`;
 }
 
-// Показ в поле ввода "12.06" (без года)
 function formatDateInput(iso) {
   if (!iso) return '';
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
@@ -98,7 +121,6 @@ function formatDateInput(iso) {
   return `${dd}.${mm}`;
 }
 
-// Парсинг "12.06", "12,6", "12/06", "12-06" → ISO с годом года вклада
 function parseDateInput(input, year) {
   if (!input) return '';
   const m = /^(\d{1,2})[.\/, -](\d{1,2})$/.exec(String(input).trim());
@@ -155,7 +177,8 @@ export function renderDepositsPage() {
   const container = document.getElementById('depositsContainer');
   if (!container) return;
 
-  let html = `<div class="expenses-table-wrap"><table class="expenses-table deposits-table">
+  let html = `<div class="section-title">Проценты по вкладам</div>`;
+  html += `<div class="expenses-table-wrap"><table class="expenses-table deposits-table">
     <thead><tr>
       <th class="deposit-year-col">Год</th>
       <th>Сергей</th>
@@ -212,8 +235,56 @@ export function renderDepositsPage() {
   </tr>`;
 
   html += `</tbody></table></div>`;
+
+  // ==== Вторая таблица: Налоги и вычеты ====
+  html += `<div class="section-title">Налоги и вычеты</div>`;
+  html += `<div class="expenses-table-wrap"><table class="expenses-table deposits-table taxes-table">
+    <thead>
+      <tr>
+        <th rowspan="2" class="deposit-year-col">Год</th>
+        <th colspan="2">Налоговые вычеты</th>
+        <th colspan="2">Налог на вклады</th>
+      </tr>
+      <tr>
+        <th>Сергей</th>
+        <th>Оля</th>
+        <th>Сергей</th>
+        <th>Оля</th>
+      </tr>
+    </thead>
+    <tbody>`;
+
+  let totDeductionS = 0, totDeductionO = 0, totTaxS = 0, totTaxO = 0;
+
+  TAX_YEARS.forEach(year => {
+    const s = getTax(year, 'sergey');
+    const o = getTax(year, 'olya');
+    totDeductionS += Number(s.deduction) || 0;
+    totDeductionO += Number(o.deduction) || 0;
+    totTaxS += Number(s.tax) || 0;
+    totTaxO += Number(o.tax) || 0;
+
+    html += `<tr class="tax-row" data-year="${year}">
+      <td class="deposit-year-cell">${year}</td>
+      <td>${fmtMoneyEmpty(s.deduction)}</td>
+      <td>${fmtMoneyEmpty(o.deduction)}</td>
+      <td>${fmtMoneyEmpty(s.tax)}</td>
+      <td>${fmtMoneyEmpty(o.tax)}</td>
+    </tr>`;
+  });
+
+  html += `<tr class="tax-total-row">
+    <td style="text-align:right; font-weight:600;">Итого</td>
+    <td class="total-cell">${fmtMoney(totDeductionS)}</td>
+    <td class="total-cell">${fmtMoney(totDeductionO)}</td>
+    <td class="total-cell">${fmtMoney(totTaxS)}</td>
+    <td class="total-cell">${fmtMoney(totTaxO)}</td>
+  </tr>`;
+
+  html += `</tbody></table></div>`;
   container.innerHTML = html;
 
+  // Аккордеон первой таблицы
   container.querySelectorAll('.deposit-year-row').forEach(row => {
     row.addEventListener('click', () => {
       const year = row.dataset.year;
@@ -231,6 +302,7 @@ export function renderDepositsPage() {
     });
   });
 
+  // Клики по вкладам
   container.querySelectorAll('.deposit-entry').forEach(el => {
     el.addEventListener('click', (e) => {
       if (e.target.closest('.btn-icon')) return;
@@ -239,6 +311,11 @@ export function renderDepositsPage() {
       const person = el.dataset.person;
       openDepositEntryModal(year, person, id);
     });
+  });
+
+  // Клики по строкам второй таблицы
+  container.querySelectorAll('.tax-row').forEach(row => {
+    row.addEventListener('click', () => openTaxEntryModal(parseInt(row.dataset.year)));
   });
 }
 
@@ -339,6 +416,52 @@ export function deleteDepositEntry(id) {
   renderDepositsPage();
 }
 
+export function openTaxEntryModal(year) {
+  ensureDeposits();
+  editingTaxYear = year;
+  const s = getTax(year, 'sergey');
+  const o = getTax(year, 'olya');
+
+  document.getElementById('taxEntryModalTitle').textContent = `Налоги и вычеты — ${year}`;
+  document.getElementById('taxDeductionSergeyInput').value = s.deduction || '';
+  document.getElementById('taxDeductionOlyaInput').value = o.deduction || '';
+  document.getElementById('taxTaxSergeyInput').value = s.tax || '';
+  document.getElementById('taxTaxOlyaInput').value = o.tax || '';
+  showModal('taxEntryModal');
+}
+
+export function saveTaxEntry() {
+  if (!editingTaxYear) return;
+  ensureDeposits();
+  const key = String(editingTaxYear);
+  if (!state.depositTaxes[key]) {
+    state.depositTaxes[key] = {
+      sergey: { deduction: 0, tax: 0 },
+      olya: { deduction: 0, tax: 0 }
+    };
+  }
+
+  const dS = parseFormula(document.getElementById('taxDeductionSergeyInput').value);
+  const dO = parseFormula(document.getElementById('taxDeductionOlyaInput').value);
+  const tS = parseFormula(document.getElementById('taxTaxSergeyInput').value);
+  const tO = parseFormula(document.getElementById('taxTaxOlyaInput').value);
+
+  if (dS === null || dO === null || tS === null || tO === null) {
+    alert('Некорректное число в одном из полей');
+    return;
+  }
+
+  state.depositTaxes[key] = {
+    sergey: { deduction: dS, tax: tS },
+    olya: { deduction: dO, tax: tO }
+  };
+
+  saveCloudData(true);
+  closeModal('taxEntryModal');
+  editingTaxYear = null;
+  renderDepositsPage();
+}
+
 function setupDepositModalListeners() {
   const cb = document.getElementById('depositInterestAtEndInput');
   if (cb && !cb._bound) {
@@ -353,6 +476,8 @@ if (typeof window !== 'undefined') {
   Object.assign(window, {
     openDepositEntryModal,
     saveDepositEntry,
-    deleteDepositEntry
+    deleteDepositEntry,
+    openTaxEntryModal,
+    saveTaxEntry
   });
 }
