@@ -67,7 +67,8 @@ export async function saveCloudData(immediate = false) {
         prevRates: state.prevRates,
         expenses: state.expenses,
         brokerAccounts: state.brokerAccounts,
-        deposits: state.deposits
+        deposits: state.deposits,
+        depositTaxes: state.depositTaxes
       };
       await setDoc(ref, dataToSave, { merge: true });
       console.log('Сохранено в Firebase');
@@ -120,6 +121,7 @@ export async function loadCloudData() {
       state.expenses = cloud.expenses || { months: [] };
       state.brokerAccounts = cloud.brokerAccounts || [];
       state.deposits = cloud.deposits || [];
+      state.depositTaxes = cloud.depositTaxes || {};
     } else {
       ensureInitialCategories();
     }
@@ -172,6 +174,7 @@ export function initAuthListener() {
       state.expenses = { months: [] };
       state.brokerAccounts = [];
       state.deposits = [];
+      state.depositTaxes = {};
       state.isLoaded = false;
     }
   });
