@@ -195,6 +195,12 @@ h1 { font-size: 24px; margin-bottom: 16px; color: #fff; }
   width: 130px;
 }
 
+/* Выравниваем 4 столбца в таблице налогов одинаково */
+.taxes-table th:last-child,
+.taxes-table td:last-child {
+  width: auto;
+}
+
 .taxes-table th[colspan] { background: #1e2a4a; }
 .taxes-table .tax-row { cursor: pointer; transition: background 0.15s; }
 .taxes-table .tax-row:hover { background: #1e2a4a; }
