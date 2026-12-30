@@ -174,20 +174,70 @@ h1 { font-size: 24px; margin-bottom: 16px; color: #fff; }
 .broker-total-row td { font-weight: 600; border-top: 2px solid #2a2a4a; }
 
 /* ========== ВКЛАДЫ ========== */
+.deposits-table { table-layout: fixed; width: 100%; }
 .deposits-table th, .deposits-table td { text-align: center; }
-.deposits-table td:first-child { text-align: left; }
-.deposit-year-row { cursor: pointer; background: #16213e; font-weight: 600; }
+.deposits-table th:first-child,
+.deposits-table td:first-child {
+  width: 70px;
+  text-align: left;
+  padding-left: 12px;
+}
+.deposits-table th:last-child,
+.deposits-table td:last-child {
+  width: 130px;
+}
+.deposit-year-row {
+  cursor: pointer;
+  background: #16213e;
+  font-weight: 600;
+}
 .deposit-year-row:hover { background: #1e2a4a; }
-.deposit-details-row td { padding: 0; background: #0f0f1a; }
-.deposit-details-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; padding: 12px 16px; }
-.deposit-person-col { background: #1a1a2e; border-radius: 8px; padding: 10px; border: 1px solid #2a2a4a; }
-.deposit-person-header { display: flex; justify-content: space-between; align-items: center; font-weight: 600; margin-bottom: 8px; }
-.deposit-entry { display: flex; justify-content: space-between; align-items: center; padding: 6px 0; border-bottom: 1px solid #222; cursor: pointer; }
+.deposit-year-cell { white-space: nowrap; }
+
+.deposit-details-row td {
+  background: #0f0f1a;
+  vertical-align: top;
+  padding: 8px 10px;
+  border-bottom: 1px solid #2a2a4a;
+}
+.deposit-details-cell { text-align: left; }
+
+.deposit-entries { display: flex; flex-direction: column; gap: 4px; }
+.deposit-entry {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-start;
+  padding: 6px 0;
+  border-bottom: 1px solid #222;
+  cursor: pointer;
+  font-size: 13px;
+}
 .deposit-entry:last-child { border-bottom: none; }
-.deposit-entry:hover .deposit-entry-name { color: #7eb8ff; }
-.deposit-entry-name { flex: 1; }
-.deposit-entry-percent { color: #7eb8ff; min-width: 80px; text-align: right; }
-.deposit-empty { color: #666; font-size: 13px; padding: 6px 0; }
+.deposit-entry:hover .deposit-entry-bank { color: #7eb8ff; }
+.deposit-entry-main { flex: 1 1 auto; min-width: 0; word-break: break-word; }
+.deposit-entry-right {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+  margin-left: 8px;
+}
+.deposit-entry-bank { font-weight: 600; color: #e0e0e0; }
+.deposit-entry-amount { color: #aaa; }
+.deposit-entry-do { color: #888; margin-left: 4px; }
+.deposit-entry-date { color: #7eb8ff; }
+.deposit-entry-monthly { color: #ff9800; font-size: 12px; margin-left: 4px; }
+.deposit-entry-percent { color: #7eb8ff; white-space: nowrap; }
+
+.deposit-add-wrap { text-align: center; margin-top: 8px; }
+.deposit-empty {
+  color: #666;
+  font-size: 13px;
+  padding: 6px 0;
+  text-align: center;
+}
+
 .deposit-total-row td { font-weight: 600; border-top: 2px solid #2a2a4a; }
 .deposit-grand-total-row td { font-weight: 700; color: #fff; border-top: 1px solid #2a2a4a; }
 
@@ -197,6 +247,5 @@ h1 { font-size: 24px; margin-bottom: 16px; color: #fff; }
   .tab-nav { width: 100%; }
   .nav-tab { font-size: 16px; padding: 6px 12px; }
   .bank-grid { grid-template-columns: 1fr; }
-  .deposit-details-grid { grid-template-columns: 1fr; }
   .broker-table { font-size: 12px; }
 }
