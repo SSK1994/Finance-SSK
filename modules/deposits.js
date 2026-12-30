@@ -43,6 +43,39 @@ function fmtMoneyEmpty(n) {
   return fmtMoney(n);
 }
 
+function fmtDepositAmount(n) {
+  if (!n) return '';
+  const th = n / 1000;
+  const s = th.toLocaleString('ru-RU', { maximumFractionDigits: 2 });
+  return s + ' тыс. руб.';
+}
+
+function parseDepositAmount(input) {
+  if (input == null) return 0;
+  let s = String(input).trim().toLowerCase();
+  if (s === '') return 0;
+  s = s.replace(/\s+/g, '');
+
+  let mult = 1000;
+  if (s.includes('млн')) mult = 1000000;
+  else if (s.includes('тыс')) mult = 1000;
+  else if (s.includes('руб') || s.includes('₽')) mult = 1;
+
+  s = s.replace(/тыс\.?|руб\.?|₽|млн\.?/g, '');
+  s = s.replace(',', '.');
+
+  if (/^[0-9.]+$/.test(s)) {
+    const v = parseFloat(s);
+    if (!isFinite(v)) return null;
+    if (mult === 1000 && v >= 10000) mult = 1;
+    return v * mult;
+  }
+  const fv = parseFormula(s);
+  if (fv === null) return null;
+  if (mult === 1000 && fv >= 10000) mult = 1;
+  return fv * mult;
+}
+
 function formatDateDisplay(iso) {
   if (!iso) return '';
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
@@ -63,7 +96,7 @@ function renderEntriesHtml(year, person) {
 
   return `<div class="deposit-entries">` + entries.map(e => {
     const bank = escapeHtml(e.bank || '');
-    const amount = e.amount ? fmtMoney(e.amount) : '';
+    const amount = e.amount ? fmtDepositAmount(e.amount) : '';
     const dateStr = formatDateDisplay(e.maturityDate);
     const percent = fmtMoney(e.percent);
     const monthly = (!e.interestAtEnd && e.monthlyInterest) ? `(${fmtMoney(e.monthlyInterest)})` : '';
@@ -141,7 +174,6 @@ export function renderDepositsPage() {
   html += `</tbody></table></div>`;
   container.innerHTML = html;
 
-  // Аккордеон: открытие одного года сворачивает остальные
   container.querySelectorAll('.deposit-year-row').forEach(row => {
     row.addEventListener('click', () => {
       const year = row.dataset.year;
@@ -188,7 +220,7 @@ export function openDepositEntryModal(year, person, id = null) {
     if (entry) {
       modalTitle.textContent = 'Редактировать вклад';
       document.getElementById('depositBankInput').value = entry.bank || '';
-      document.getElementById('depositAmountInput').value = entry.amount || '';
+      document.getElementById('depositAmountInput').value = entry.amount ? fmtDepositAmount(entry.amount) : '';
       document.getElementById('depositMaturityInput').value = entry.maturityDate || '';
       document.getElementById('depositPercentInput').value = entry.percent || '';
       document.getElementById('depositInterestAtEndInput').checked = entry.interestAtEnd !== false;
@@ -215,7 +247,7 @@ export function saveDepositEntry() {
   if (!bank) return alert('Введите банк');
 
   const amountRaw = document.getElementById('depositAmountInput').value;
-  const amount = parseFormula(amountRaw);
+  const amount = parseDepositAmount(amountRaw);
   const maturityDate = document.getElementById('depositMaturityInput').value;
   const percentRaw = document.getElementById('depositPercentInput').value;
   const percent = parseFormula(percentRaw);
