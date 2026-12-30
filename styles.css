@@ -174,8 +174,16 @@ h1 { font-size: 24px; margin-bottom: 16px; color: #fff; }
 .broker-total-row td { font-weight: 600; border-top: 2px solid #2a2a4a; }
 
 /* ========== ВКЛАДЫ ========== */
+.section-title {
+  font-size: 16px;
+  font-weight: 700;
+  color: #fff;
+  margin: 18px 0 8px;
+}
+
 .deposits-table { table-layout: fixed; width: 100%; }
 .deposits-table th, .deposits-table td { text-align: center; }
+.deposits-table th { font-weight: 700; }
 .deposits-table th:first-child,
 .deposits-table td:first-child {
   width: 70px;
@@ -186,6 +194,12 @@ h1 { font-size: 24px; margin-bottom: 16px; color: #fff; }
 .deposits-table td:last-child {
   width: 130px;
 }
+
+.taxes-table th[colspan] { background: #1e2a4a; }
+.taxes-table .tax-row { cursor: pointer; transition: background 0.15s; }
+.taxes-table .tax-row:hover { background: #1e2a4a; }
+.taxes-table .tax-total-row td { font-weight: 600; border-top: 2px solid #2a2a4a; }
+
 .deposit-year-row {
   cursor: pointer;
   background: #16213e;
