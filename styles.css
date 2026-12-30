@@ -215,7 +215,17 @@ h1 { font-size: 24px; margin-bottom: 16px; color: #fff; }
 }
 .deposit-entry:last-child { border-bottom: none; }
 .deposit-entry:hover .deposit-entry-bank { color: #7eb8ff; }
-.deposit-entry-main { flex: 1 1 auto; min-width: 0; word-break: break-word; }
+.deposit-entry-main {
+  flex: 1 1 auto;
+  min-width: 0;
+  word-break: break-word;
+  color: #e0e0e0;
+}
+.deposit-entry-bank { font-weight: 600; color: inherit; }
+.deposit-entry-amount { color: inherit; }
+.deposit-entry-do { color: inherit; margin-left: 4px; }
+.deposit-entry-date { color: inherit; }
+.deposit-entry-monthly { color: #7eb8ff; font-size: 12px; margin-left: 4px; }
 .deposit-entry-right {
   display: flex;
   align-items: center;
@@ -223,14 +233,13 @@ h1 { font-size: 24px; margin-bottom: 16px; color: #fff; }
   flex-shrink: 0;
   margin-left: 8px;
 }
-.deposit-entry-bank { font-weight: 600; color: #e0e0e0; }
-.deposit-entry-amount { color: #aaa; }
-.deposit-entry-do { color: #888; margin-left: 4px; }
-.deposit-entry-date { color: #7eb8ff; }
-.deposit-entry-monthly { color: #ff9800; font-size: 12px; margin-left: 4px; }
 .deposit-entry-percent { color: #7eb8ff; white-space: nowrap; }
 
-.deposit-add-wrap { text-align: center; margin-top: 8px; }
+.deposit-add-wrap {
+  display: flex;
+  justify-content: center;
+  margin-top: 8px;
+}
 .deposit-empty {
   color: #666;
   font-size: 13px;
