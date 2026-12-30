@@ -195,7 +195,6 @@ h1 { font-size: 24px; margin-bottom: 16px; color: var(--text-strong); }
 .chart-legend-color { width: 14px; height: 14px; border-radius: 3px; flex-shrink: 0; }
 .chart-empty { color: var(--text-dim); text-align: center; padding: 40px 20px; font-size: 14px; }
 
-/* SVG-классы для графиков (цвета берутся из темы) */
 .chart-grid-line { stroke: var(--border); }
 .chart-axis-label { fill: var(--text-muted); }
 .chart-axis-y { fill: var(--text-dim); }
@@ -265,7 +264,6 @@ h1 { font-size: 24px; margin-bottom: 16px; color: var(--text-strong); }
 .taxes-table th.deposit-year-col { text-align: left; padding-left: 12px; }
 .taxes-table td:first-child { text-align: left; padding-left: 12px; }
 
-/* 4 столбца данных делят оставшееся место поровну через colgroup */
 .taxes-table th:nth-child(2),
 .taxes-table td:nth-child(2),
 .taxes-table th:nth-child(3),
@@ -287,6 +285,7 @@ h1 { font-size: 24px; margin-bottom: 16px; color: var(--text-strong); }
   background: var(--surface-2);
   font-weight: 600;
 }
+html.light .deposit-year-row { background: var(--surface); }
 .deposit-year-row:hover { background: var(--surface-hover); }
 .deposit-year-cell { white-space: nowrap; }
 
@@ -296,7 +295,7 @@ h1 { font-size: 24px; margin-bottom: 16px; color: var(--text-strong); }
   padding: 8px 10px;
   border-bottom: 1px solid var(--border);
 }
-.deposit-details-cell { text-align: left; }
+.deposit-details-cell { text-align: left; white-space: normal; overflow: hidden; }
 
 .deposit-entries { display: flex; flex-direction: column; gap: 4px; }
 .deposit-entry {
@@ -315,6 +314,7 @@ h1 { font-size: 24px; margin-bottom: 16px; color: var(--text-strong); }
 .deposit-entry-main {
   flex: 1 1 auto;
   min-width: 0;
+  white-space: normal;
   word-break: break-word;
   color: var(--text);
 }
@@ -344,6 +344,7 @@ h1 { font-size: 24px; margin-bottom: 16px; color: var(--text-strong); }
   font-style: italic;
   color: var(--text-muted);
   font-size: 12px;
+  white-space: normal;
 }
 .deposit-remaining.negative {
   color: var(--negative);
@@ -373,8 +374,28 @@ h1 { font-size: 24px; margin-bottom: 16px; color: var(--text-strong); }
 @media (max-width: 650px) {
   .asset-item { flex-wrap: wrap; }
   .asset-item .qty, .asset-item .price, .asset-item .chg, .asset-item .total, .asset-item .share { min-width: auto; }
-  .tab-nav { width: 100%; }
-  .nav-tab { font-size: 16px; padding: 6px 12px; }
+
+  /* Ровная шапка на телефоне */
+  .topbar { flex-wrap: nowrap; gap: 8px; }
+  .topbar .logo { height: 28px; width: 28px; }
+  .tab-nav {
+    width: auto;
+    flex: 1 1 auto;
+    min-width: 0;
+    gap: 2px;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    justify-content: flex-start;
+    scrollbar-width: none;
+  }
+  .tab-nav::-webkit-scrollbar { display: none; }
+  .nav-tab { font-size: 14px; padding: 6px 10px; }
+  .topbar-right { margin-left: 0; flex-shrink: 0; }
+
+  /* Таблица вкладов — горизонтальная прокрутка, чтобы не было наезда текста */
+  .expenses-table-wrap { -webkit-overflow-scrolling: touch; }
+  .deposits-table { min-width: 620px; }
+
   .bank-grid { grid-template-columns: 1fr; }
   .broker-table { font-size: 12px; }
 }
