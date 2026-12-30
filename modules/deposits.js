@@ -80,6 +80,7 @@ function parseDepositAmount(input) {
   if (input == null) return 0;
   let s = String(input).trim().toLowerCase();
   if (s === '') return 0;
+  if (s.startsWith('=')) s = s.slice(1);
   s = s.replace(/\s+/g, '');
 
   let mult = 1000;
@@ -237,18 +238,23 @@ export function renderDepositsPage() {
 
   html += `</tbody></table></div>`;
 
-  // ==== Брокерские счета ====
   html += `<div class="section-title">Брокерские счета</div>`;
   html += `<div id="brokerAccountsContainer"></div>`;
 
-  // ==== Вторая таблица: Налоги и вычеты ====
   html += `<div class="section-title">Налоги и вычеты</div>`;
   html += `<div class="expenses-table-wrap"><table class="expenses-table deposits-table taxes-table">
+    <colgroup>
+      <col style="width:70px">
+      <col>
+      <col>
+      <col>
+      <col>
+    </colgroup>
     <thead>
       <tr>
         <th rowspan="2" class="deposit-year-col">Год</th>
         <th colspan="2">Налоговые вычеты</th>
-        <th colspan="2">Налог на вклады</th>
+        <th colspan="2">Налог на доход</th>
       </tr>
       <tr>
         <th>Сергей</th>
@@ -280,19 +286,15 @@ export function renderDepositsPage() {
 
   html += `<tr class="tax-total-row">
     <td style="text-align:right; font-weight:600;">Итого</td>
-    <td class="total-cell">${fmtMoney(totDeductionS)}</td>
-    <td class="total-cell">${fmtMoney(totDeductionO)}</td>
-    <td class="total-cell">${fmtMoney(totTaxS)}</td>
-    <td class="total-cell">${fmtMoney(totTaxO)}</td>
+    <td colspan="2" class="total-cell">${fmtMoney(totDeductionS + totDeductionO)}</td>
+    <td colspan="2" class="total-cell">${fmtMoney(totTaxS + totTaxO)}</td>
   </tr>`;
 
   html += `</tbody></table></div>`;
   container.innerHTML = html;
 
-  // Рендерим брокерские счета внутрь вкладки
   renderBrokerAccountsPage();
 
-  // Аккордеон первой таблицы
   container.querySelectorAll('.deposit-year-row').forEach(row => {
     row.addEventListener('click', () => {
       const year = row.dataset.year;
@@ -310,7 +312,6 @@ export function renderDepositsPage() {
     });
   });
 
-  // Клики по вкладам
   container.querySelectorAll('.deposit-entry').forEach(el => {
     el.addEventListener('click', (e) => {
       if (e.target.closest('.btn-icon')) return;
@@ -321,7 +322,6 @@ export function renderDepositsPage() {
     });
   });
 
-  // Клики по строкам второй таблицы
   container.querySelectorAll('.tax-row').forEach(row => {
     row.addEventListener('click', () => openTaxEntryModal(parseInt(row.dataset.year)));
   });
