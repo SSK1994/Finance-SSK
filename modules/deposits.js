@@ -1,14 +1,24 @@
 import { state } from './state.js';
 import { saveCloudData } from './firebase.js';
-import { parseFormula, showModal, closeModal } from './expenses-core.js';
+import { parseFormula, showModal, closeModal, escapeHtml } from './expenses-core.js';
 
 const YEARS = [2021, 2022, 2023, 2024, 2025, 2026, 2027];
+
+const MONTHS_GEN = ['января','февраля','марта','апреля','мая','июня','июля','августа','сентября','октября','ноября','декабря'];
 
 let editingDepositId = null;
 let depositContext = { year: null, person: null };
 
 function ensureDeposits() {
   if (!state.deposits) state.deposits = [];
+  state.deposits.forEach(d => {
+    if (d.bank === undefined) d.bank = d.name || '';
+    if (d.amount === undefined) d.amount = 0;
+    if (d.maturityDate === undefined) d.maturityDate = '';
+    if (d.percent === undefined) d.percent = 0;
+    if (d.interestAtEnd === undefined) d.interestAtEnd = true;
+    if (d.monthlyInterest === undefined) d.monthlyInterest = 0;
+  });
 }
 
 function getEntries(year, person) {
@@ -33,57 +43,119 @@ function fmtMoneyEmpty(n) {
   return fmtMoney(n);
 }
 
+function formatDateDisplay(iso) {
+  if (!iso) return '';
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
+  if (!m) return iso;
+  const day = parseInt(m[3], 10);
+  const month = parseInt(m[2], 10) - 1;
+  return `${day} ${MONTHS_GEN[month]}`;
+}
+
+function renderEntriesHtml(year, person) {
+  const entries = getEntries(year, person).sort((a, b) => {
+    const da = a.maturityDate || '9999-12-31';
+    const db = b.maturityDate || '9999-12-31';
+    return da.localeCompare(db);
+  });
+
+  if (!entries.length) return '<div class="deposit-empty">Нет вкладов</div>';
+
+  return `<div class="deposit-entries">` + entries.map(e => {
+    const bank = escapeHtml(e.bank || '');
+    const amount = e.amount ? fmtMoney(e.amount) : '';
+    const dateStr = formatDateDisplay(e.maturityDate);
+    const percent = fmtMoney(e.percent);
+    const monthly = (!e.interestAtEnd && e.monthlyInterest) ? `(${fmtMoney(e.monthlyInterest)})` : '';
+
+    let main = `<span class="deposit-entry-bank">${bank}</span>`;
+    if (amount) main += ` <span class="deposit-entry-amount">${amount}</span>`;
+    if (dateStr) main += ` <span class="deposit-entry-do">до</span> <span class="deposit-entry-date">${dateStr}</span>`;
+    if (monthly) main += ` <span class="deposit-entry-monthly">${monthly}</span>`;
+
+    return `<div class="deposit-entry" data-id="${e.id}" data-year="${year}" data-person="${person}">
+      <div class="deposit-entry-main">${main}</div>
+      <div class="deposit-entry-right">
+        <span class="deposit-entry-percent">${percent}</span>
+        <button class="btn-icon" onclick="event.stopPropagation(); deleteDepositEntry('${e.id}')">🗑️</button>
+      </div>
+    </div>`;
+  }).join('') + `</div>`;
+}
+
 export function renderDepositsPage() {
   ensureDeposits();
   const container = document.getElementById('depositsContainer');
   if (!container) return;
 
   let html = `<div class="expenses-table-wrap"><table class="expenses-table deposits-table">
-    <thead><tr><th>Год</th><th>Сергей</th><th>Оля</th></tr></thead><tbody>`;
+    <thead><tr>
+      <th class="deposit-year-col">Год</th>
+      <th>Сергей</th>
+      <th>Оля</th>
+      <th class="deposit-total-col">Итого за год</th>
+    </tr></thead><tbody>`;
 
   YEARS.forEach(year => {
     const sSum = sumBy(year, 'sergey');
     const oSum = sumBy(year, 'olya');
+    const yTotal = sSum + oSum;
+
     html += `<tr class="deposit-year-row" data-year="${year}">
       <td class="deposit-year-cell"><span class="year-toggle collapsed">▼</span> ${year}</td>
       <td class="deposit-sum-cell">${fmtMoneyEmpty(sSum)}</td>
       <td class="deposit-sum-cell">${fmtMoneyEmpty(oSum)}</td>
+      <td class="deposit-sum-cell">${fmtMoneyEmpty(yTotal)}</td>
     </tr>`;
+
     html += `<tr class="deposit-details-row" data-year="${year}" style="display:none">
-      <td colspan="3">
-        <div class="deposit-details-grid">
-          <div class="deposit-person-col">
-            <div class="deposit-person-header">Сергей <button class="btn-plus" onclick="openDepositEntryModal(${year}, 'sergey')">+</button></div>
-            <div class="deposit-entries">${renderEntries(year, 'sergey')}</div>
-          </div>
-          <div class="deposit-person-col">
-            <div class="deposit-person-header">Оля <button class="btn-plus" onclick="openDepositEntryModal(${year}, 'olya')">+</button></div>
-            <div class="deposit-entries">${renderEntries(year, 'olya')}</div>
-          </div>
-        </div>
+      <td></td>
+      <td class="deposit-details-cell">
+        ${renderEntriesHtml(year, 'sergey')}
+        <div class="deposit-add-wrap"><button class="btn-plus" onclick="openDepositEntryModal(${year}, 'sergey')">+</button></div>
       </td>
+      <td class="deposit-details-cell">
+        ${renderEntriesHtml(year, 'olya')}
+        <div class="deposit-add-wrap"><button class="btn-plus" onclick="openDepositEntryModal(${year}, 'olya')">+</button></div>
+      </td>
+      <td></td>
     </tr>`;
   });
 
   const totalS = totalByPerson('sergey');
   const totalO = totalByPerson('olya');
+  const totalAll = totalS + totalO;
+
   html += `<tr class="deposit-total-row">
     <td style="text-align:right; font-weight:600;">Итого</td>
     <td class="total-cell">${fmtMoney(totalS)}</td>
     <td class="total-cell">${fmtMoney(totalO)}</td>
+    <td class="total-cell">${fmtMoney(totalAll)}</td>
   </tr>`;
-  html += `<tr class="deposit-grand-total-row"><td style="text-align:right; font-weight:600;">Общая сумма</td><td colspan="2" class="total-cell">${fmtMoney(totalS + totalO)}</td></tr>`;
+
+  html += `<tr class="deposit-grand-total-row">
+    <td colspan="3" style="text-align:right; font-weight:600;">Общая сумма</td>
+    <td class="total-cell">${fmtMoney(totalAll)}</td>
+  </tr>`;
 
   html += `</tbody></table></div>`;
   container.innerHTML = html;
 
+  // Аккордеон: открытие одного года сворачивает остальные
   container.querySelectorAll('.deposit-year-row').forEach(row => {
     row.addEventListener('click', () => {
       const year = row.dataset.year;
       const toggle = row.querySelector('.year-toggle');
-      const collapsed = toggle.classList.toggle('collapsed');
-      const details = container.querySelector(`.deposit-details-row[data-year="${year}"]`);
-      if (details) details.style.display = collapsed ? 'none' : '';
+      const wasCollapsed = toggle.classList.contains('collapsed');
+
+      container.querySelectorAll('.deposit-year-row .year-toggle').forEach(t => t.classList.add('collapsed'));
+      container.querySelectorAll('.deposit-details-row').forEach(r => r.style.display = 'none');
+
+      if (wasCollapsed) {
+        toggle.classList.remove('collapsed');
+        const details = container.querySelector(`.deposit-details-row[data-year="${year}"]`);
+        if (details) details.style.display = '';
+      }
     });
   });
 
@@ -98,59 +170,84 @@ export function renderDepositsPage() {
   });
 }
 
-function renderEntries(year, person) {
-  const entries = getEntries(year, person);
-  if (!entries.length) return '<div class="deposit-empty">Нет вкладов</div>';
-  return entries.map(e => `
-    <div class="deposit-entry" data-id="${e.id}" data-year="${year}" data-person="${person}">
-      <span class="deposit-entry-name">${e.name}</span>
-      <span class="deposit-entry-percent">${fmtMoney(e.percent)}</span>
-      <button class="btn-icon" onclick="event.stopPropagation(); deleteDepositEntry('${e.id}')">🗑️</button>
-    </div>
-  `).join('');
+function updateDepositMonthlyVisibility() {
+  const cb = document.getElementById('depositInterestAtEndInput');
+  const field = document.getElementById('depositMonthlyField');
+  if (!cb || !field) return;
+  field.classList.toggle('hidden', cb.checked);
 }
 
 export function openDepositEntryModal(year, person, id = null) {
   ensureDeposits();
   depositContext = { year, person };
   editingDepositId = id;
+
   const modalTitle = document.getElementById('depositEntryModalTitle');
   if (id) {
     const entry = state.deposits.find(d => d.id === id);
     if (entry) {
       modalTitle.textContent = 'Редактировать вклад';
-      document.getElementById('depositNameInput').value = entry.name || '';
+      document.getElementById('depositBankInput').value = entry.bank || '';
+      document.getElementById('depositAmountInput').value = entry.amount || '';
+      document.getElementById('depositMaturityInput').value = entry.maturityDate || '';
       document.getElementById('depositPercentInput').value = entry.percent || '';
+      document.getElementById('depositInterestAtEndInput').checked = entry.interestAtEnd !== false;
+      document.getElementById('depositMonthlyInput').value = entry.monthlyInterest || '';
     }
   } else {
     modalTitle.textContent = `Новый вклад — ${person === 'sergey' ? 'Сергей' : 'Оля'}, ${year}`;
-    document.getElementById('depositNameInput').value = '';
+    document.getElementById('depositBankInput').value = '';
+    document.getElementById('depositAmountInput').value = '';
+    document.getElementById('depositMaturityInput').value = '';
     document.getElementById('depositPercentInput').value = '';
+    document.getElementById('depositInterestAtEndInput').checked = true;
+    document.getElementById('depositMonthlyInput').value = '';
   }
+
+  updateDepositMonthlyVisibility();
   showModal('depositEntryModal');
 }
 
 export function saveDepositEntry() {
   if (!depositContext.year || !depositContext.person) return;
-  const name = document.getElementById('depositNameInput').value.trim();
+
+  const bank = document.getElementById('depositBankInput').value.trim();
+  if (!bank) return alert('Введите банк');
+
+  const amountRaw = document.getElementById('depositAmountInput').value;
+  const amount = parseFormula(amountRaw);
+  const maturityDate = document.getElementById('depositMaturityInput').value;
   const percentRaw = document.getElementById('depositPercentInput').value;
-  if (!name) return alert('Введите название вклада');
   const percent = parseFormula(percentRaw);
-  if (percent === null) return alert('Некорректный процент');
+  const interestAtEnd = document.getElementById('depositInterestAtEndInput').checked;
+  const monthlyRaw = document.getElementById('depositMonthlyInput').value;
+  const monthlyInterest = interestAtEnd ? 0 : parseFormula(monthlyRaw);
+
+  if (amount === null) return alert('Некорректная сумма вклада');
+  if (percent === null) return alert('Некорректная величина процентов');
+  if (!interestAtEnd && monthlyInterest === null) return alert('Некорректные проценты в месяц');
 
   if (editingDepositId) {
     const entry = state.deposits.find(d => d.id === editingDepositId);
     if (entry) {
-      entry.name = name;
+      entry.bank = bank;
+      entry.amount = amount;
+      entry.maturityDate = maturityDate;
       entry.percent = percent;
+      entry.interestAtEnd = interestAtEnd;
+      entry.monthlyInterest = monthlyInterest;
     }
   } else {
     state.deposits.push({
       id: 'dep_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
       year: depositContext.year,
       person: depositContext.person,
-      name,
-      percent
+      bank,
+      amount,
+      maturityDate,
+      percent,
+      interestAtEnd,
+      monthlyInterest
     });
   }
 
@@ -167,6 +264,16 @@ export function deleteDepositEntry(id) {
   saveCloudData(true);
   renderDepositsPage();
 }
+
+function setupDepositModalListeners() {
+  const cb = document.getElementById('depositInterestAtEndInput');
+  if (cb && !cb._bound) {
+    cb.addEventListener('change', updateDepositMonthlyVisibility);
+    cb._bound = true;
+  }
+}
+
+setupDepositModalListeners();
 
 if (typeof window !== 'undefined') {
   Object.assign(window, {
