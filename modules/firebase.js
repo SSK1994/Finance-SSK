@@ -65,7 +65,9 @@ export async function saveCloudData(immediate = false) {
         assets: state.assets,
         rates: state.rates,
         prevRates: state.prevRates,
-        expenses: state.expenses
+        expenses: state.expenses,
+        brokerAccounts: state.brokerAccounts,
+        deposits: state.deposits
       };
       await setDoc(ref, dataToSave, { merge: true });
       console.log('Сохранено в Firebase');
@@ -116,13 +118,15 @@ export async function loadCloudData() {
         state.lastPrices = {};
       }
       state.expenses = cloud.expenses || { months: [] };
+      state.brokerAccounts = cloud.brokerAccounts || [];
+      state.deposits = cloud.deposits || [];
     } else {
       ensureInitialCategories();
     }
 
     state.isLoaded = true;
     render();
-    hideLoading(); // <-- скрываем глобальный лоадер сразу после данных из Firebase
+    hideLoading();
     setStatus('Данные загружены. Загрузка котировок...');
 
     if (!snap.exists() || (!snap.data()?.categories?.length && !snap.data()?.assets?.length)) {
@@ -166,6 +170,8 @@ export function initAuthListener() {
       state.assets = [];
       state.lastPrices = {};
       state.expenses = { months: [] };
+      state.brokerAccounts = [];
+      state.deposits = [];
       state.isLoaded = false;
     }
   });
