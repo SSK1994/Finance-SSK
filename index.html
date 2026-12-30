@@ -197,10 +197,22 @@
   <div class="modal-overlay" id="depositEntryModal">
     <div class="modal">
       <h3 id="depositEntryModalTitle">Новый вклад</h3>
-      <label>Название вклада</label>
-      <input type="text" id="depositNameInput" placeholder="Например: Тинькофф 2024">
-      <label>Процент (сумма, ₽)</label>
+      <label>Банк</label>
+      <input type="text" id="depositBankInput" placeholder="Например: Сбер">
+      <label>Сумма вклада</label>
+      <input type="text" inputmode="decimal" id="depositAmountInput" placeholder="350000">
+      <label>Дата погашения</label>
+      <input type="date" id="depositMaturityInput">
+      <label>Величина процентов</label>
       <input type="text" inputmode="decimal" id="depositPercentInput" placeholder="0">
+      <label style="display:flex; align-items:center; gap:8px; margin-top:12px; cursor:pointer;">
+        <input type="checkbox" id="depositInterestAtEndInput" checked style="width:auto;">
+        Проценты в конце срока
+      </label>
+      <div id="depositMonthlyField" class="hidden">
+        <label>Проценты в месяц</label>
+        <input type="text" inputmode="decimal" id="depositMonthlyInput" placeholder="0">
+      </div>
       <div class="modal-actions">
         <button class="btn btn-secondary" onclick="closeModal('depositEntryModal')">Отмена</button>
         <button class="btn" onclick="saveDepositEntry()">Сохранить</button>
