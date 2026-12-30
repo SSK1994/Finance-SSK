@@ -40,6 +40,22 @@ window.switchTab = function(tab) {
   } catch (e) {}
 };
 
+// ==== Переключение темы ====
+window.toggleTheme = function() {
+  const html = document.documentElement;
+  const isLight = html.classList.toggle('light');
+  try { localStorage.setItem('theme', isLight ? 'light' : 'dark'); } catch (e) {}
+  const btn = document.getElementById('themeToggle');
+  if (btn) btn.textContent = isLight ? '☀️' : '🌙';
+};
+
+(function initThemeButton() {
+  const btn = document.getElementById('themeToggle');
+  if (!btn) return;
+  const isLight = document.documentElement.classList.contains('light');
+  btn.textContent = isLight ? '☀️' : '🌙';
+})();
+
 Object.assign(window, {
   handleGoogleLogin, handleLogout, refreshPrices, render,
   toggleCategory,
