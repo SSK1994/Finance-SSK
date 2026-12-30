@@ -1,50 +1,41 @@
-const CACHE_NAME = 'finance-app-v2'; // Поменяли версию, чтобы сбросить старый кэш
+const CACHE_NAME = 'finance-app-v3';
 
-self.addEventListener('install', (e) => {
-  self.skipWaiting(); // Активируем новый SW сразу
+self.addEventListener('install', () => {
+  self.skipWaiting();
 });
 
-self.addEventListener('activate', (e) => {
-  e.waitUntil(
-    caches.keys().then((cacheNames) => {
-      return Promise.all(
-        cacheNames.map((cacheName) => {
-          if (cacheName !== CACHE_NAME) {
-            return caches.delete(cacheName); // Удаляем старый кэш
-          }
-        })
-      );
-    }).then(() => self.clients.claim())
+self.addEventListener('activate', (event) => {
+  event.waitUntil(
+    caches.keys()
+      .then(keys => Promise.all(keys.map(k => (k !== CACHE_NAME ? caches.delete(k) : null))))
+      .then(() => self.clients.claim())
   );
 });
 
-self.addEventListener('fetch', (e) => {
-  // Пропускаем только GET запросы
-  if (e.request.method !== 'GET') return;
+self.addEventListener('fetch', (event) => {
+  const req = event.request;
+  if (req.method !== 'GET') return;
 
-  // Стратегия "Сначала сеть, потом кэш" для HTML, CSS, JS
-  if (e.request.url.match(/\.(html|css|js|json)$/)) {
-    e.respondWith(
-      fetch(e.request)
-        .then((response) => {
-          // Если сеть ответила, кладем свежую версию в кэш
-          const responseClone = response.clone();
-          caches.open(CACHE_NAME).then((cache) => {
-            cache.put(e.request, responseClone);
-          });
-          return response;
+  const url = new URL(req.url);
+  if (url.origin !== self.location.origin) return; // внешние API (MOEX, ЦБ, Firebase) не кэшируем
+
+  const isAsset = /\.(html|css|js|json)$/i.test(url.pathname) || url.pathname.endsWith('/');
+
+  if (isAsset) {
+    // Сначала сеть с обходом HTTP-кэша, потом кэш SW
+    event.respondWith(
+      fetch(req, { cache: 'no-cache' })
+        .then((resp) => {
+          const copy = resp.clone();
+          caches.open(CACHE_NAME).then((cache) => cache.put(req, copy));
+          return resp;
         })
-        .catch(() => {
-          // Если сети нет, берем из кэша
-          return caches.match(e.request);
-        })
+        .catch(() => caches.match(req))
     );
   } else {
-    // Для остальных файлов (картинки, шрифты) - сначала кэш, потом сеть
-    e.respondWith(
-      caches.match(e.request).then((response) => {
-        return response || fetch(e.request);
-      })
+    // Картинки и пр. — из кэша, иначе сеть
+    event.respondWith(
+      caches.match(req).then((cached) => cached || fetch(req))
     );
   }
 });
