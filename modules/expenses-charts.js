@@ -3,6 +3,7 @@
 import { state } from './state.js';
 import {
   MONTH_SHORT,
+  MONTH_NAMES,
   ensureExpenses,
   monthKey,
   aggregateMonth,
@@ -395,7 +396,9 @@ function renderCapitalChart(container, mode) {
     } else {
       valLabel = fmtNum(p.value) + ' ₽';
     }
-    svg += `<circle cx="${p.x}" cy="${p.y}" r="12" fill="rgba(0,0,0,0.001)" pointer-events="all" data-chart-value="${valLabel}" data-anchor-x="${p.x}" data-anchor-y="${p.y}" style="cursor:pointer"></circle>`;
+    const monthLabel = MONTH_NAMES[p.month - 1] + ' ' + p.year;
+    const tooltipText = monthLabel + '\n' + valLabel;
+    svg += `<circle cx="${p.x}" cy="${p.y}" r="12" fill="rgba(0,0,0,0.001)" pointer-events="all" data-chart-value="${tooltipText}" data-anchor-x="${p.x}" data-anchor-y="${p.y}" style="cursor:pointer"></circle>`;
     svg += `<circle cx="${p.x}" cy="${p.y}" r="2.5" fill="${color}" pointer-events="none" />`;
   });
 
