@@ -1,6 +1,7 @@
 import { state } from './state.js';
 import { saveCloudData } from './firebase.js';
 import { parseFormula, showModal, closeModal, escapeHtml } from './expenses-core.js';
+import { renderBrokerAccountsPage } from './broker-accounts.js';
 
 const YEARS = [2021, 2022, 2023, 2024, 2025, 2026, 2027];
 const TAX_YEARS = [2022, 2023, 2024, 2025, 2026, 2027];
@@ -236,6 +237,10 @@ export function renderDepositsPage() {
 
   html += `</tbody></table></div>`;
 
+  // ==== Брокерские счета ====
+  html += `<div class="section-title">Брокерские счета</div>`;
+  html += `<div id="brokerAccountsContainer"></div>`;
+
   // ==== Вторая таблица: Налоги и вычеты ====
   html += `<div class="section-title">Налоги и вычеты</div>`;
   html += `<div class="expenses-table-wrap"><table class="expenses-table deposits-table taxes-table">
@@ -283,6 +288,9 @@ export function renderDepositsPage() {
 
   html += `</tbody></table></div>`;
   container.innerHTML = html;
+
+  // Рендерим брокерские счета внутрь вкладки
+  renderBrokerAccountsPage();
 
   // Аккордеон первой таблицы
   container.querySelectorAll('.deposit-year-row').forEach(row => {
