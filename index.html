@@ -220,6 +220,25 @@
     </div>
   </div>
 
+  <!-- Модалка налогов и вычетов -->
+  <div class="modal-overlay" id="taxEntryModal">
+    <div class="modal">
+      <h3 id="taxEntryModalTitle">Налоги и вычеты</h3>
+      <label>Налоговый вычет — Сергей</label>
+      <input type="text" inputmode="decimal" id="taxDeductionSergeyInput" placeholder="0">
+      <label>Налоговый вычет — Оля</label>
+      <input type="text" inputmode="decimal" id="taxDeductionOlyaInput" placeholder="0">
+      <label>Налог на вклады — Сергей</label>
+      <input type="text" inputmode="decimal" id="taxTaxSergeyInput" placeholder="0">
+      <label>Налог на вклады — Оля</label>
+      <input type="text" inputmode="decimal" id="taxTaxOlyaInput" placeholder="0">
+      <div class="modal-actions">
+        <button class="btn btn-secondary" onclick="closeModal('taxEntryModal')">Отмена</button>
+        <button class="btn" onclick="saveTaxEntry()">Сохранить</button>
+      </div>
+    </div>
+  </div>
+
   <script type="module" src="app.js"></script>
 </body>
 </html>
