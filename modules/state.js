@@ -15,7 +15,9 @@ export const state = {
   lastPrices: {},
   isLoaded: false,
   isUpdatingPrices: true,
-  expenses: { months: [] }
+  expenses: { months: [] },
+  brokerAccounts: [],
+  deposits: []
 };
 
 export const session = { activeCategoryId: null, currentUser: null, chartShowAll: false };
@@ -59,4 +61,6 @@ export function ensureInitialCategories() {
 
   if (!state.expenses) state.expenses = { months: [] };
   if (!state.expenses.months) state.expenses.months = [];
+  if (!state.brokerAccounts) state.brokerAccounts = [];
+  if (!state.deposits) state.deposits = [];
 }
