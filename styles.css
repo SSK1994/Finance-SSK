@@ -43,9 +43,9 @@ html.light {
   --positive: #16a34a;
   --negative: #dc2626;
   --warn: #d97706;
-  --summary-grad-1: #e6edfb;
-  --summary-grad-2: #dbe5f7;
-  --summary-border: #c3d1ea;
+  --summary-grad-1: #ffffff;
+  --summary-grad-2: #f5f8fd;
+  --summary-border: #dbe3ee;
   --input-bg: #ffffff;
   --backdrop: rgba(20,30,50,0.45);
 }
@@ -57,6 +57,7 @@ body {
 }
 h1 { font-size: 24px; margin-bottom: 16px; color: var(--text-strong); }
 
+/* Topbar + Tabs */
 .topbar { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; flex-wrap: wrap; }
 .topbar .logo { height: 32px; width: 32px; border-radius: 50%; flex-shrink: 0; }
 .tab-nav { display: flex; gap: 4px; flex-wrap: wrap; }
@@ -132,6 +133,7 @@ h1 { font-size: 24px; margin-bottom: 16px; color: var(--text-strong); }
 .status.warn { color: var(--warn); }
 .hidden { display: none; }
 
+/* Экран загрузки */
 #loadingScreen {
   position: fixed; inset: 0; background: var(--bg); z-index: 9999;
   display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 24px;
@@ -167,6 +169,7 @@ h1 { font-size: 24px; margin-bottom: 16px; color: var(--text-strong); }
 .legend-pct { color: var(--accent); font-size: 12px; min-width: 48px; text-align: right; white-space: nowrap; }
 .empty-chart { color: var(--text-dim); text-align: center; padding: 20px; font-size: 14px; }
 
+/* Кликабельная легенда диаграммы */
 .chart-reset-btn {
   background: var(--accent-bg); color: var(--accent); border: 1px solid var(--accent-strong);
   border-radius: 999px; padding: 4px 12px; font-size: 12px; font-weight: 600;
@@ -176,6 +179,7 @@ h1 { font-size: 24px; margin-bottom: 16px; color: var(--text-strong); }
 .pie-legend-clickable { cursor: pointer; }
 .pie-legend-clickable:hover { background: var(--surface-hover); border-radius: 6px; }
 
+/* ========== ГРАФИКИ ТРАТ ========== */
 .chart-toggle { display: flex; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; }
 .chart-tab { background: none; border: none; color: var(--text-muted); font-size: 14px; font-weight: 600; cursor: pointer; padding: 6px 14px; border-radius: 999px; transition: color 0.15s, background 0.15s; }
 .chart-tab:hover { color: var(--text-strong); background: var(--surface-hover); }
@@ -191,12 +195,14 @@ h1 { font-size: 24px; margin-bottom: 16px; color: var(--text-strong); }
 .chart-legend-color { width: 14px; height: 14px; border-radius: 3px; flex-shrink: 0; }
 .chart-empty { color: var(--text-dim); text-align: center; padding: 40px 20px; font-size: 14px; }
 
+/* SVG-классы для графиков (цвета берутся из темы) */
 .chart-grid-line { stroke: var(--border); }
 .chart-axis-label { fill: var(--text-muted); }
 .chart-axis-y { fill: var(--text-dim); }
 .chart-year-label { fill: var(--text-muted); }
 .chart-tick { stroke: var(--text-muted); }
 
+/* ========== ТРАТЫ ========== */
 .expenses-table-wrap { overflow-x: auto; background: var(--surface); border-radius: 12px; border: 1px solid var(--border); margin-bottom: 16px; }
 .expenses-table { width: 100%; border-collapse: collapse; font-size: 13px; }
 .expenses-table th { text-align: center; padding: 10px 8px; background: var(--surface-2); color: var(--text-muted); font-weight: 600; font-size: 11px; border-bottom: 1px solid var(--border); white-space: nowrap; }
@@ -223,12 +229,14 @@ h1 { font-size: 24px; margin-bottom: 16px; color: var(--text-strong); }
 .bank-entry .bank-total { color: var(--accent); font-size: 13px; }
 .bank-entry .delete-bank-btn { margin-left: 8px; }
 
+/* ========== БРОКЕРСКИЕ СЧЕТА ========== */
 .broker-table td, .broker-table th { text-align: center; }
 .broker-table td:first-child { text-align: left; }
 .broker-row { cursor: pointer; }
 .broker-row:hover { background: var(--surface-hover); }
 .broker-total-row td { font-weight: 600; border-top: 2px solid var(--border); }
 
+/* ========== ВКЛАДЫ ========== */
 .section-title {
   font-size: 16px;
   font-weight: 700;
@@ -269,7 +277,7 @@ h1 { font-size: 24px; margin-bottom: 16px; color: var(--text-strong); }
   text-align: center;
 }
 
-.taxes-table th[colspan] { background: var(--surface-hover); }
+.taxes-table th[colspan] { background: var(--surface-2); }
 .taxes-table .tax-row { cursor: pointer; transition: background 0.15s; }
 .taxes-table .tax-row:hover { background: var(--surface-hover); }
 .taxes-table .tax-total-row td { font-weight: 600; border-top: 2px solid var(--border); text-align: center; }
@@ -283,7 +291,7 @@ h1 { font-size: 24px; margin-bottom: 16px; color: var(--text-strong); }
 .deposit-year-cell { white-space: nowrap; }
 
 .deposit-details-row td {
-  background: var(--bg);
+  background: var(--surface);
   vertical-align: top;
   padding: 8px 10px;
   border-bottom: 1px solid var(--border);
@@ -350,6 +358,7 @@ h1 { font-size: 24px; margin-bottom: 16px; color: var(--text-strong); }
 .deposit-total-row td { font-weight: 600; border-top: 2px solid var(--border); }
 .deposit-grand-total-row td { font-weight: 700; color: var(--text-strong); border-top: 1px solid var(--border); }
 
+/* Классы для HTML-инлайн-замен */
 .capital-in-expenses {
   font-size: 13px;
   color: var(--accent);
