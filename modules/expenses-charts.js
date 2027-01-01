@@ -23,9 +23,9 @@ const YEAR_COLORS = [
 ];
 
 const COLOR_PURPLE = '#A142F4';       // как 2026 год на «Тратах по месяцам»
+const COLOR_BRIGHT_RED = '#FF3B30';   // «ярко красный» для роста трат > 10%
 const COLOR_RED = '#F44336';
 const COLOR_GREEN = '#4CAF50';
-const COLOR_BRIGHT_GREEN = '#00E676';
 
 // ==== Years helpers ====
 function getYearsWithData() {
@@ -338,8 +338,6 @@ function getSortedMonths() {
   return state.expenses.months.slice().sort((a, b) => (a.year - b.year) || (a.month - b.month));
 }
 
-// Месяц, в котором сумма трат > 0 — только для таких строим точки,
-// чтобы график не уходил в пустое будущее.
 function hasExpenses(m) {
   if (!m) return false;
   return calcSum(aggregateMonth(m)) > 0;
@@ -354,7 +352,6 @@ function getTableLmt(m) {
   return v;
 }
 
-// Траты LMT (в рублях), только месяцы с ненулевой «Суммой» и валидным LMT
 function getExpensesRubPoints() {
   const points = [];
   getSortedMonths().forEach(m => {
@@ -367,7 +364,6 @@ function getExpensesRubPoints() {
   return points;
 }
 
-// Рост трат LMT: T(t)/T(t-12)-1, % (T — LMT из таблицы)
 function getExpensesGrowthPoints() {
   const points = [];
   getSortedMonths().forEach(m => {
@@ -384,7 +380,6 @@ function getExpensesGrowthPoints() {
   return points;
 }
 
-// Капитал K(t)
 function getCapitalPoints() {
   const points = [];
   getSortedMonths().forEach(m => {
@@ -396,7 +391,6 @@ function getCapitalPoints() {
   return points;
 }
 
-// Рост капитала в рублях: K(t)-K(t-12)
 function getCapitalGrowthRubPoints() {
   const points = [];
   getSortedMonths().forEach(m => {
@@ -413,7 +407,6 @@ function getCapitalGrowthRubPoints() {
   return points;
 }
 
-// Рост капитала в %: K(t)/K(t-12)-1
 function getCapitalGrowthPctPoints() {
   const points = [];
   getSortedMonths().forEach(m => {
@@ -430,8 +423,6 @@ function getCapitalGrowthPctPoints() {
   return points;
 }
 
-// Km(t) = K(t)/T(t), T — LMT из таблицы. Без проверки суммы самого месяца —
-// чтобы можно было использовать для T(t-12) в расчёте роста.
 function getKmValue(m) {
   if (!m) return null;
   const cap = calcCapital(m);
@@ -453,7 +444,6 @@ function getCapitalMonthsPoints() {
   return points;
 }
 
-// Рост Km в месяцах: Km(t)-Km(t-12)
 function getKmGrowthMonthsPoints() {
   const points = [];
   getSortedMonths().forEach(m => {
@@ -471,7 +461,6 @@ function getKmGrowthMonthsPoints() {
   return points;
 }
 
-// Рост Km в %: Km(t)/Km(t-12)-1
 function getKmGrowthPctPoints() {
   const points = [];
   getSortedMonths().forEach(m => {
@@ -548,6 +537,8 @@ function renderLineChart(container, points, opts) {
   const xPos = (mi) => padL + ((mi - minMonth) / range) * plotW;
   const denom = (maxRound - minRound) || 1;
   const yScale = (val) => baseY - ((val - minRound) / denom) * plotH;
+  const minY = baseY - plotH;
+  const maxY = baseY;
 
   const pts = sorted.map(p => ({
     x: xPos(p.monthIndex),
@@ -557,8 +548,6 @@ function renderLineChart(container, points, opts) {
     month: p.month,
     monthIndex: p.monthIndex
   }));
-
-  const pointColors = pts.map(p => opts.colorForValue(p.value));
 
   let svg = `<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg">`;
 
@@ -571,31 +560,96 @@ function renderLineChart(container, points, opts) {
     svg += `<text x="${padL - 8}" y="${y + 4}" class="chart-axis-y" font-size="11" text-anchor="end">${label}</text>`;
   }
 
-  // Сегменты с индивидуальным цветом
-  for (let i = 0; i < pts.length - 1; i++) {
-    const p0 = pts[i - 1] || pts[i];
-    const p1 = pts[i];
-    const p2 = pts[i + 1];
-    const p3 = pts[i + 2] || p2;
-    const cp1x = p1.x + (p2.x - p0.x) / 6;
-    let cp1y = p1.y + (p2.y - p0.y) / 6;
-    const cp2x = p2.x - (p3.x - p1.x) / 6;
-    let cp2y = p2.y - (p3.y - p1.y) / 6;
-    const minY = baseY - plotH;
-    const maxY = baseY;
-    cp1y = Math.max(minY, Math.min(maxY, cp1y));
-    cp2y = Math.max(minY, Math.min(maxY, cp2y));
-    const path = `M ${p1.x} ${p1.y} C ${cp1x} ${cp1y}, ${cp2x} ${cp2y}, ${p2.x} ${p2.y}`;
-    const color = pointColors[i + 1];
+  if (opts.splitThreshold != null) {
+    // Разбиваем кривую по порогу: цвет участка линии определяется тем,
+    // выше или ниже порога он проходит (не цветом конечной точки).
+    const yThresh = yScale(opts.splitThreshold);
+    const classifyY = opts.classifyY;
+    const N = 24;
+    const poly = [{ x: pts[0].x, y: pts[0].y }];
+
+    for (let i = 0; i < pts.length - 1; i++) {
+      const p0 = pts[i - 1] || pts[i];
+      const p1 = pts[i];
+      const p2 = pts[i + 1];
+      const p3 = pts[i + 2] || p2;
+      const cp1x = p1.x + (p2.x - p0.x) / 6;
+      let cp1y = p1.y + (p2.y - p0.y) / 6;
+      const cp2x = p2.x - (p3.x - p1.x) / 6;
+      let cp2y = p2.y - (p3.y - p1.y) / 6;
+      cp1y = Math.max(minY, Math.min(maxY, cp1y));
+      cp2y = Math.max(minY, Math.min(maxY, cp2y));
+
+      for (let k = 1; k <= N; k++) {
+        const t = k / N;
+        const mt = 1 - t;
+        const x = mt*mt*mt*p1.x + 3*mt*mt*t*cp1x + 3*mt*t*t*cp2x + t*t*t*p2.x;
+        const y = mt*mt*mt*p1.y + 3*mt*mt*t*cp1y + 3*mt*t*t*cp2y + t*t*t*p2.y;
+        poly.push({ x, y });
+      }
+    }
+
+    let currentColor = null;
+    let currentPath = '';
+    const flush = () => {
+      if (currentPath && currentColor) {
+        svg += `<path d="${currentPath}" fill="none" stroke="${currentColor}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none" />`;
+      }
+      currentPath = '';
+      currentColor = null;
+    };
+    const addSegment = (a, b, color) => {
+      if (color !== currentColor) {
+        flush();
+        currentColor = color;
+        currentPath = `M ${a.x} ${a.y}`;
+      }
+      currentPath += ` L ${b.x} ${b.y}`;
+    };
+
+    for (let i = 0; i < poly.length - 1; i++) {
+      const A = poly[i];
+      const B = poly[i + 1];
+      const cA = classifyY(A.y, yThresh);
+      const cB = classifyY(B.y, yThresh);
+      if (cA === cB) {
+        addSegment(A, B, cA);
+      } else {
+        const dy = B.y - A.y;
+        let tCross = dy !== 0 ? (yThresh - A.y) / dy : 0.5;
+        tCross = Math.max(0, Math.min(1, tCross));
+        const C = { x: A.x + tCross * (B.x - A.x), y: yThresh };
+        if (Math.hypot(C.x - A.x, C.y - A.y) > 1e-6) addSegment(A, C, cA);
+        if (Math.hypot(B.x - C.x, B.y - C.y) > 1e-6) addSegment(C, B, cB);
+      }
+    }
+    flush();
+  } else {
+    let path = `M ${pts[0].x} ${pts[0].y}`;
+    for (let i = 0; i < pts.length - 1; i++) {
+      const p0 = pts[i - 1] || pts[i];
+      const p1 = pts[i];
+      const p2 = pts[i + 1];
+      const p3 = pts[i + 2] || p2;
+      const cp1x = p1.x + (p2.x - p0.x) / 6;
+      let cp1y = p1.y + (p2.y - p0.y) / 6;
+      const cp2x = p2.x - (p3.x - p1.x) / 6;
+      let cp2y = p2.y - (p3.y - p1.y) / 6;
+      cp1y = Math.max(minY, Math.min(maxY, cp1y));
+      cp2y = Math.max(minY, Math.min(maxY, cp2y));
+      path += ` C ${cp1x} ${cp1y}, ${cp2x} ${cp2y}, ${p2.x} ${p2.y}`;
+    }
+    const color = opts.colorForValue ? opts.colorForValue(0) : COLOR_PURPLE;
     svg += `<path d="${path}" fill="none" stroke="${color}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none" />`;
   }
 
-  pts.forEach((p, i) => {
+  pts.forEach((p) => {
     const valLabel = opts.formatTooltip(p);
     const monthLabel = MONTH_NAMES[p.month - 1] + ' ' + p.year;
     const tooltipText = monthLabel + '\n' + valLabel;
+    const pointColor = opts.colorForPoint ? opts.colorForPoint(p.value) : COLOR_PURPLE;
     svg += `<circle cx="${p.x}" cy="${p.y}" r="12" fill="rgba(0,0,0,0.001)" pointer-events="all" data-chart-value="${tooltipText}" data-anchor-x="${p.x}" data-anchor-y="${p.y}" style="cursor:pointer"></circle>`;
-    svg += `<circle cx="${p.x}" cy="${p.y}" r="2.5" fill="${pointColors[i]}" pointer-events="none" />`;
+    svg += `<circle cx="${p.x}" cy="${p.y}" r="2.5" fill="${pointColor}" pointer-events="none" />`;
   });
 
   svg += yearAxisSvg(pts, xPos, W, H, padL, padR, baseY);
@@ -750,17 +804,17 @@ export function renderExpensesChart() {
       renderLineChart(container, getExpensesRubPoints(), {
         includeZero: false,
         colorForValue: () => COLOR_PURPLE,
+        colorForPoint: () => COLOR_PURPLE,
         formatTick: (v) => formatMoneyAxis(v),
         formatTooltip: (p) => fmtNum(p.value) + ' ₽'
       });
     } else {
+      // > 10% — красный, <= 10% — зелёный
       renderLineChart(container, getExpensesGrowthPoints(), {
         includeZero: true,
-        colorForValue: (v) => {
-          if (v > 10) return COLOR_PURPLE;
-          if (v >= 0) return COLOR_GREEN;
-          return COLOR_BRIGHT_GREEN;
-        },
+        splitThreshold: 10,
+        classifyY: (y, yt) => y < yt ? COLOR_BRIGHT_RED : COLOR_GREEN,
+        colorForPoint: (v) => v > 10 ? COLOR_BRIGHT_RED : COLOR_GREEN,
         formatTick: (v) => formatPctAxis(v),
         formatTooltip: (p) => fmtPctTooltip(p.value)
       });
@@ -770,6 +824,7 @@ export function renderExpensesChart() {
       renderLineChart(container, getCapitalPoints(), {
         includeZero: false,
         colorForValue: () => COLOR_PURPLE,
+        colorForPoint: () => COLOR_PURPLE,
         formatTick: (v) => formatMoneyAxis(v),
         formatTooltip: (p) => fmtNum(p.value) + ' ₽'
       });
@@ -782,7 +837,9 @@ export function renderExpensesChart() {
     } else {
       renderLineChart(container, getCapitalGrowthPctPoints(), {
         includeZero: true,
-        colorForValue: (v) => v >= 0 ? COLOR_GREEN : COLOR_RED,
+        splitThreshold: 0,
+        classifyY: (y, yt) => y <= yt ? COLOR_GREEN : COLOR_RED,
+        colorForPoint: (v) => v >= 0 ? COLOR_GREEN : COLOR_RED,
         formatTick: (v) => formatPctAxis(v),
         formatTooltip: (p) => fmtPctTooltip(p.value)
       });
@@ -792,6 +849,7 @@ export function renderExpensesChart() {
       renderLineChart(container, getCapitalMonthsPoints(), {
         includeZero: false,
         colorForValue: () => COLOR_PURPLE,
+        colorForPoint: () => COLOR_PURPLE,
         formatTick: (v, step) => formatMonthsAxis(v, step),
         formatTooltip: (p) => (Math.round(p.value * 10) / 10).toLocaleString('ru-RU') + ' мес.'
       });
@@ -804,7 +862,9 @@ export function renderExpensesChart() {
     } else {
       renderLineChart(container, getKmGrowthPctPoints(), {
         includeZero: true,
-        colorForValue: (v) => v >= 0 ? COLOR_GREEN : COLOR_RED,
+        splitThreshold: 0,
+        classifyY: (y, yt) => y <= yt ? COLOR_GREEN : COLOR_RED,
+        colorForPoint: (v) => v >= 0 ? COLOR_GREEN : COLOR_RED,
         formatTick: (v) => formatPctAxis(v),
         formatTooltip: (p) => fmtPctTooltip(p.value)
       });
