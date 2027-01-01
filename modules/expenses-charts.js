@@ -10,7 +10,6 @@ import {
   aggregateMonth,
   calcSum,
   calcCapital,
-  calcLMT12,
   fmtAxis,
   fmtNum,
   showTooltipAt,
@@ -21,6 +20,11 @@ const YEAR_COLORS = [
   '#EA4335', '#FBBC04', '#34A853', '#4285F4', '#A142F4', '#FF6D01',
   '#46BDC6', '#7CB342', '#F06292', '#BA68C8', '#FF8A65', '#90A4AE'
 ];
+
+const COLOR_BRIGHT_RED = '#FF3B30';
+const COLOR_RED = '#F44336';
+const COLOR_GREEN = '#4CAF50';
+const COLOR_BRIGHT_GREEN = '#00E676';
 
 // ==== Years helpers ====
 function getYearsWithData() {
@@ -42,6 +46,7 @@ function getYearMonthlyTotals(year) {
 }
 
 // Накопленные траты — только до последнего месяца с ненулевой «Суммой»
+// (вкладка сейчас скрыта, код сохранён)
 function getYearCumulativeActive(year) {
   const monthly = getYearMonthlyTotals(year);
   let lastIdx = -1;
@@ -106,16 +111,18 @@ function niceScaleRange(minVal, maxVal) {
 
 function formatMoneyAxis(v) {
   const abs = Math.abs(v);
-  if (abs >= 1e6) return (v / 1e6).toFixed(1).replace('.0', '').replace('.', ',') + ' млн ₽';
-  if (abs >= 1e3) return (v / 1e3).toFixed(0).replace('.0', '') + ' тыс ₽';
-  return Math.round(v).toLocaleString('ru-RU') + ' ₽';
+  const sign = v < 0 ? '−' : '';
+  if (abs >= 1e6) return sign + (abs / 1e6).toFixed(1).replace('.0', '').replace('.', ',') + ' млн ₽';
+  if (abs >= 1e3) return sign + (abs / 1e3).toFixed(0).replace('.0', '') + ' тыс ₽';
+  return sign + Math.round(abs).toLocaleString('ru-RU') + ' ₽';
 }
 
 function formatMonthsAxis(v, step) {
   const abs = Math.abs(v);
-  if (abs >= 1e6) return (v / 1e6).toFixed(1).replace('.0', '').replace('.', ',') + ' млн мес.';
-  if (step < 1) return v.toLocaleString('ru-RU', { maximumFractionDigits: 1 }) + ' мес.';
-  return Math.round(v).toLocaleString('ru-RU') + ' мес.';
+  const sign = v < 0 ? '−' : '';
+  if (abs >= 1e6) return sign + (abs / 1e6).toFixed(1).replace('.0', '').replace('.', ',') + ' млн мес.';
+  if (step < 1) return sign + abs.toLocaleString('ru-RU', { maximumFractionDigits: 1 }) + ' мес.';
+  return sign + Math.round(abs).toLocaleString('ru-RU') + ' мес.';
 }
 
 function formatPctAxis(v) {
@@ -129,14 +136,26 @@ function fmtPctTooltip(v) {
   return sign + abs.toLocaleString('ru-RU', { maximumFractionDigits: 1 }) + '%';
 }
 
+function fmtSignedRub(v) {
+  const sign = v > 0 ? '+' : (v < 0 ? '−' : '');
+  const abs = Math.abs(v);
+  return sign + Math.round(abs).toLocaleString('ru-RU') + ' ₽';
+}
+
+function fmtSignedMonths(v) {
+  const sign = v > 0 ? '+' : (v < 0 ? '−' : '');
+  const abs = Math.abs(v);
+  return sign + abs.toLocaleString('ru-RU', { maximumFractionDigits: 1 }) + ' мес.';
+}
+
 // ==== Chart state ====
 let chartMode = 'monthly';
 let enabledYears = new Set();
 let knownYears = new Set();
 
-let expensesLmtUnit = 'rub';    // 'rub' | 'pct'
-let capitalUnit = 'rub';        // 'rub' | 'months'
-let capitalGrowthUnit = 'rub';  // 'rub' | 'months'
+let expensesUnit = 'rub';        // 'rub' | 'pct'
+let capitalSub = 'rub';          // 'rub' | 'growth_rub' | 'growth_pct'
+let capitalMonthsSub = 'rub';    // 'rub' | 'growth_months' | 'growth_pct'
 
 // ==== Клик по точке/столбцу ====
 function initChartClick() {
@@ -176,7 +195,7 @@ function initChartClick() {
   });
 }
 
-// ==== Bar chart ====
+// ==== Bar chart (monthly, by years) ====
 function renderBarChart(container, years) {
   const W = 800, H = 340;
   const padL = 75, padR = 20, padT = 20, padB = 45;
@@ -232,7 +251,7 @@ function renderBarChart(container, years) {
   container.innerHTML = svg;
 }
 
-// ==== Cumulative chart ====
+// ==== Cumulative chart (скрыт, код сохранён) ====
 function renderCumulativeChart(container, years) {
   const W = 800, H = 340;
   const padL = 75, padR = 20, padT = 20, padB = 45;
@@ -306,104 +325,197 @@ function renderCumulativeChart(container, years) {
   container.innerHTML = svg;
 }
 
-// ==== Data for line charts ====
+// ==== Data helpers ====
 function getMonthByIndex(mi) {
   const year = Math.floor(mi / 12);
   const month = (mi % 12) + 1;
   return getMonth(monthKey(year, month));
 }
 
-function getCapitalData(unit) {
+// LMT для графика: среднее за 12 месяцев, отсутствующие месяцы = 0.
+// Табличная колонка «LMT 12 мес.» по-прежнему использует строгое условие из expenses-core.js.
+function getLmtLenient(month) {
   ensureExpenses();
+  let sum = 0;
+  for (let i = 0; i < 12; i++) {
+    const d = new Date(month.year, month.month - 1 - i, 1);
+    const id = monthKey(d.getFullYear(), d.getMonth() + 1);
+    const m = state.expenses.months.find(x => x.id === id);
+    if (m) sum += calcSum(aggregateMonth(m));
+  }
+  return sum / 12;
+}
+
+function getSortedMonths() {
+  ensureExpenses();
+  return state.expenses.months.slice().sort((a, b) => (a.year - b.year) || (a.month - b.month));
+}
+
+// Траты LMT (в рублях), только месяцы с ненулевой «Суммой»
+function getExpensesRubPoints() {
   const points = [];
-  const sorted = state.expenses.months.slice().sort((a, b) => (a.year - b.year) || (a.month - b.month));
-  sorted.forEach(m => {
+  getSortedMonths().forEach(m => {
     if (m.year < 2022) return;
-    const cap = calcCapital(m);
-    if (!cap) return;
-    let val = cap;
-    if (unit === 'months') {
-      const lmt = calcLMT12(m);
-      if (!lmt) return;
-      val = cap / lmt;
-    }
-    points.push({
-      year: m.year,
-      month: m.month,
-      value: val,
-      monthIndex: m.year * 12 + (m.month - 1)
-    });
+    const s = calcSum(aggregateMonth(m));
+    if (s === 0) return;
+    const t = getLmtLenient(m);
+    if (t <= 0) return;
+    points.push({ year: m.year, month: m.month, value: t, monthIndex: m.year * 12 + (m.month - 1) });
   });
   return points;
 }
 
-function getExpensesLmtData(unit) {
-  ensureExpenses();
+// Рост трат LMT: T(t)/T(t-12)-1, %
+function getExpensesGrowthPoints() {
   const points = [];
-  const sorted = state.expenses.months.slice().sort((a, b) => (a.year - b.year) || (a.month - b.month));
-  sorted.forEach(m => {
+  getSortedMonths().forEach(m => {
     if (m.year < 2022) return;
+    const s = calcSum(aggregateMonth(m));
+    if (s === 0) return;
     const mi = m.year * 12 + (m.month - 1);
-    const lmt = calcLMT12(m);
-    if (lmt == null) return;
-    let val;
-    if (unit === 'rub') {
-      val = lmt;
-    } else {
-      const pm = getMonthByIndex(mi - 12);
-      if (!pm) return;
-      const lmtPrev = calcLMT12(pm);
-      if (lmtPrev == null || lmtPrev <= 0) return;
-      val = (lmt / lmtPrev - 1) * 100;
-    }
-    points.push({ year: m.year, month: m.month, value: val, monthIndex: mi });
+    const t = getLmtLenient(m);
+    if (t <= 0) return;
+    const pm = getMonthByIndex(mi - 12);
+    if (!pm) return;
+    const tPrev = getLmtLenient(pm);
+    if (tPrev <= 0) return;
+    points.push({ year: m.year, month: m.month, value: (t / tPrev - 1) * 100, monthIndex: mi });
   });
   return points;
 }
 
-function getCapitalGrowthData(unit) {
-  ensureExpenses();
+// Капитал K(t)
+function getCapitalPoints() {
   const points = [];
-  const sorted = state.expenses.months.slice().sort((a, b) => (a.year - b.year) || (a.month - b.month));
-  sorted.forEach(m => {
+  getSortedMonths().forEach(m => {
     if (m.year < 2022) return;
-    const mi = m.year * 12 + (m.month - 1);
     const cap = calcCapital(m);
     if (!cap) return;
+    points.push({ year: m.year, month: m.month, value: cap, monthIndex: m.year * 12 + (m.month - 1) });
+  });
+  return points;
+}
 
-    let valT;
-    if (unit === 'rub') {
-      valT = cap;
-    } else {
-      const lmt = calcLMT12(m);
-      if (lmt == null || lmt <= 0) return;
-      valT = cap / lmt;
-    }
-
+// Рост капитала в рублях: K(t)-K(t-12)
+function getCapitalGrowthRubPoints() {
+  const points = [];
+  getSortedMonths().forEach(m => {
+    if (m.year < 2022) return;
+    const cap = calcCapital(m);
+    if (!cap) return;
+    const mi = m.year * 12 + (m.month - 1);
     const pm = getMonthByIndex(mi - 12);
     if (!pm) return;
     const capPrev = calcCapital(pm);
     if (!capPrev) return;
-
-    let valPrev;
-    if (unit === 'rub') {
-      valPrev = capPrev;
-    } else {
-      const lmtPrev = calcLMT12(pm);
-      if (lmtPrev == null || lmtPrev <= 0) return;
-      valPrev = capPrev / lmtPrev;
-    }
-
-    if (valPrev <= 0) return;
-    const growth = (valT / valPrev - 1) * 100;
-    points.push({ year: m.year, month: m.month, value: growth, monthIndex: mi });
+    points.push({ year: m.year, month: m.month, value: cap - capPrev, monthIndex: mi });
   });
   return points;
 }
 
+// Рост капитала в %: K(t)/K(t-12)-1
+function getCapitalGrowthPctPoints() {
+  const points = [];
+  getSortedMonths().forEach(m => {
+    if (m.year < 2022) return;
+    const cap = calcCapital(m);
+    if (!cap) return;
+    const mi = m.year * 12 + (m.month - 1);
+    const pm = getMonthByIndex(mi - 12);
+    if (!pm) return;
+    const capPrev = calcCapital(pm);
+    if (!capPrev) return;
+    points.push({ year: m.year, month: m.month, value: (cap / capPrev - 1) * 100, monthIndex: mi });
+  });
+  return points;
+}
+
+// Km(t) = K(t)/T(t), T — траты LMT (та же, что на графике «Траты»)
+function getKmValue(m) {
+  const cap = calcCapital(m);
+  if (!cap) return null;
+  const t = getLmtLenient(m);
+  if (!t || t <= 0) return null;
+  return cap / t;
+}
+
+function getCapitalMonthsPoints() {
+  const points = [];
+  getSortedMonths().forEach(m => {
+    if (m.year < 2022) return;
+    const km = getKmValue(m);
+    if (km == null) return;
+    points.push({ year: m.year, month: m.month, value: km, monthIndex: m.year * 12 + (m.month - 1) });
+  });
+  return points;
+}
+
+// Рост Km в месяцах: Km(t)-Km(t-12)
+function getKmGrowthMonthsPoints() {
+  const points = [];
+  getSortedMonths().forEach(m => {
+    if (m.year < 2022) return;
+    const km = getKmValue(m);
+    if (km == null) return;
+    const mi = m.year * 12 + (m.month - 1);
+    const pm = getMonthByIndex(mi - 12);
+    if (!pm) return;
+    const kmPrev = getKmValue(pm);
+    if (kmPrev == null) return;
+    points.push({ year: m.year, month: m.month, value: km - kmPrev, monthIndex: mi });
+  });
+  return points;
+}
+
+// Рост Km в %: Km(t)/Km(t-12)-1
+function getKmGrowthPctPoints() {
+  const points = [];
+  getSortedMonths().forEach(m => {
+    if (m.year < 2022) return;
+    const km = getKmValue(m);
+    if (km == null) return;
+    const mi = m.year * 12 + (m.month - 1);
+    const pm = getMonthByIndex(mi - 12);
+    if (!pm) return;
+    const kmPrev = getKmValue(pm);
+    if (kmPrev == null || kmPrev <= 0) return;
+    points.push({ year: m.year, month: m.month, value: (km / kmPrev - 1) * 100, monthIndex: mi });
+  });
+  return points;
+}
+
+// ==== Year axis helper ====
+function yearAxisSvg(pts, xPos, W, H, padL, padR, baseY) {
+  if (!pts.length) return '';
+  let out = '';
+  const minYear = Math.min(...pts.map(p => p.year));
+  const maxYear = Math.max(...pts.map(p => p.year));
+  for (let y = minYear; y <= maxYear + 1; y++) {
+    const mi = y * 12;
+    const x = xPos(mi);
+    if (x >= padL - 0.5 && x <= W - padR + 0.5) {
+      out += `<line x1="${x}" y1="${baseY}" x2="${x}" y2="${baseY + 6}" class="chart-tick" stroke-width="1" />`;
+    }
+  }
+  const byYear = {};
+  pts.forEach(p => {
+    if (!byYear[p.year]) byYear[p.year] = [];
+    byYear[p.year].push(p);
+  });
+  Object.keys(byYear).map(Number).sort((a, b) => a - b).forEach(year => {
+    const arr = byYear[year];
+    const firstX = Math.min(...arr.map(p => p.x));
+    const lastX = Math.max(...arr.map(p => p.x));
+    const cx = (firstX + lastX) / 2;
+    out += `<text x="${cx}" y="${H - 12}" class="chart-year-label" font-size="12" text-anchor="middle">${year}</text>`;
+  });
+  return out;
+}
+
 // ==== Generic line chart ====
 function renderLineChart(container, points, opts) {
-  if (points.length < 2) {
+  const sorted = points.slice().sort((a, b) => a.monthIndex - b.monthIndex);
+  if (sorted.length < 2) {
     container.innerHTML = '<div class="chart-empty">Недостаточно данных для отображения</div>';
     return;
   }
@@ -415,94 +527,146 @@ function renderLineChart(container, points, opts) {
   const baseY = padT + plotH;
 
   let minVal = Infinity, maxVal = -Infinity;
-  points.forEach(p => {
+  sorted.forEach(p => {
     if (p.value < minVal) minVal = p.value;
     if (p.value > maxVal) maxVal = p.value;
   });
+  if (opts.includeZero) {
+    minVal = Math.min(minVal, 0);
+    maxVal = Math.max(maxVal, 0);
+  }
   const { min: minRound, max: maxRound, step } = niceScaleRange(minVal, maxVal);
 
-  const minMonth = points[0].monthIndex;
-  const maxMonth = points[points.length - 1].monthIndex;
+  const minMonth = sorted[0].monthIndex;
+  const maxMonth = sorted[sorted.length - 1].monthIndex;
   const range = maxMonth - minMonth || 1;
   const xPos = (mi) => padL + ((mi - minMonth) / range) * plotW;
+  const denom = (maxRound - minRound) || 1;
+  const yScale = (val) => baseY - ((val - minRound) / denom) * plotH;
 
-  const pts = points.map(p => ({
+  const pts = sorted.map(p => ({
     x: xPos(p.monthIndex),
-    y: baseY - (maxRound > minRound ? ((p.value - minRound) / (maxRound - minRound)) * plotH : 0),
+    y: yScale(p.value),
     value: p.value,
     year: p.year,
     month: p.month,
     monthIndex: p.monthIndex
   }));
 
-  const color = opts.color;
+  const pointColors = pts.map(p => opts.colorForValue(p.value));
 
   let svg = `<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg">`;
 
   const ticks = Math.max(1, Math.round((maxRound - minRound) / step));
   for (let i = 0; i <= ticks; i++) {
     const val = minRound + step * i;
-    const y = baseY - (maxRound > minRound ? ((val - minRound) / (maxRound - minRound)) * plotH : 0);
+    const y = yScale(val);
     const label = opts.formatTick(val, step);
     svg += `<line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" class="chart-grid-line" stroke-width="1" />`;
     svg += `<text x="${padL - 8}" y="${y + 4}" class="chart-axis-y" font-size="11" text-anchor="end">${label}</text>`;
   }
 
-  // Сглаженная кривая Catmull-Rom
-  let path = '';
-  if (pts.length > 0) {
-    path = `M ${pts[0].x} ${pts[0].y}`;
-    for (let i = 0; i < pts.length - 1; i++) {
-      const p0 = pts[i - 1] || pts[i];
-      const p1 = pts[i];
-      const p2 = pts[i + 1];
-      const p3 = pts[i + 2] || p2;
-      const cp1x = p1.x + (p2.x - p0.x) / 6;
-      let cp1y = p1.y + (p2.y - p0.y) / 6;
-      const cp2x = p2.x - (p3.x - p1.x) / 6;
-      let cp2y = p2.y - (p3.y - p1.y) / 6;
-      const minY = baseY - plotH;
-      const maxY = baseY;
-      cp1y = Math.max(minY, Math.min(maxY, cp1y));
-      cp2y = Math.max(minY, Math.min(maxY, cp2y));
-      path += ` C ${cp1x} ${cp1y}, ${cp2x} ${cp2y}, ${p2.x} ${p2.y}`;
-    }
+  // Сегменты с индивидуальным цветом
+  for (let i = 0; i < pts.length - 1; i++) {
+    const p0 = pts[i - 1] || pts[i];
+    const p1 = pts[i];
+    const p2 = pts[i + 1];
+    const p3 = pts[i + 2] || p2;
+    const cp1x = p1.x + (p2.x - p0.x) / 6;
+    let cp1y = p1.y + (p2.y - p0.y) / 6;
+    const cp2x = p2.x - (p3.x - p1.x) / 6;
+    let cp2y = p2.y - (p3.y - p1.y) / 6;
+    const minY = baseY - plotH;
+    const maxY = baseY;
+    cp1y = Math.max(minY, Math.min(maxY, cp1y));
+    cp2y = Math.max(minY, Math.min(maxY, cp2y));
+    const path = `M ${p1.x} ${p1.y} C ${cp1x} ${cp1y}, ${cp2x} ${cp2y}, ${p2.x} ${p2.y}`;
+    const color = pointColors[i + 1];
+    svg += `<path d="${path}" fill="none" stroke="${color}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none" />`;
   }
-  svg += `<path d="${path}" fill="none" stroke="${color}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none" />`;
 
-  pts.forEach(p => {
+  pts.forEach((p, i) => {
     const valLabel = opts.formatTooltip(p);
     const monthLabel = MONTH_NAMES[p.month - 1] + ' ' + p.year;
     const tooltipText = monthLabel + '\n' + valLabel;
     svg += `<circle cx="${p.x}" cy="${p.y}" r="12" fill="rgba(0,0,0,0.001)" pointer-events="all" data-chart-value="${tooltipText}" data-anchor-x="${p.x}" data-anchor-y="${p.y}" style="cursor:pointer"></circle>`;
-    svg += `<circle cx="${p.x}" cy="${p.y}" r="2.5" fill="${color}" pointer-events="none" />`;
+    svg += `<circle cx="${p.x}" cy="${p.y}" r="2.5" fill="${pointColors[i]}" pointer-events="none" />`;
   });
 
-  // Засечки на границах календарных годов
-  const minYear = Math.min(...pts.map(p => p.year));
-  const maxYear = Math.max(...pts.map(p => p.year));
-  for (let y = minYear; y <= maxYear + 1; y++) {
-    const mi = y * 12; // январь года y
-    const x = xPos(mi);
-    if (x >= padL - 0.5 && x <= W - padR + 0.5) {
-      svg += `<line x1="${x}" y1="${baseY}" x2="${x}" y2="${baseY + 6}" class="chart-tick" stroke-width="1" />`;
-    }
+  svg += yearAxisSvg(pts, xPos, W, H, padL, padR, baseY);
+  svg += '</svg>';
+  container.innerHTML = svg;
+}
+
+// ==== Generic bars chart (one bar per month, baseline 0) ====
+function renderBarsChart(container, points, opts) {
+  const sorted = points.slice().sort((a, b) => a.monthIndex - b.monthIndex);
+  if (sorted.length < 2) {
+    container.innerHTML = '<div class="chart-empty">Недостаточно данных для отображения</div>';
+    return;
   }
 
-  // Годы — по центру каждого года
-  const byYear = {};
-  pts.forEach(p => {
-    if (!byYear[p.year]) byYear[p.year] = [];
-    byYear[p.year].push(p);
+  const W = 800, H = 360;
+  const padL = 85, padR = 20, padT = 20, padB = 45;
+  const plotW = W - padL - padR;
+  const plotH = H - padT - padB;
+  const baseY = padT + plotH;
+
+  let minVal = Infinity, maxVal = -Infinity;
+  sorted.forEach(p => {
+    if (p.value < minVal) minVal = p.value;
+    if (p.value > maxVal) maxVal = p.value;
   });
-  Object.keys(byYear).map(Number).sort((a, b) => a - b).forEach(year => {
-    const arr = byYear[year];
-    const firstX = Math.min(...arr.map(p => p.x));
-    const lastX = Math.max(...arr.map(p => p.x));
-    const cx = (firstX + lastX) / 2;
-    svg += `<text x="${cx}" y="${H - 12}" class="chart-year-label" font-size="12" text-anchor="middle">${year}</text>`;
+  minVal = Math.min(minVal, 0);
+  maxVal = Math.max(maxVal, 0);
+  const { min: minRound, max: maxRound, step } = niceScaleRange(minVal, maxVal);
+
+  const minMonth = sorted[0].monthIndex;
+  const maxMonth = sorted[sorted.length - 1].monthIndex;
+  const range = maxMonth - minMonth || 1;
+  const xPos = (mi) => padL + ((mi - minMonth) / range) * plotW;
+  const denom = (maxRound - minRound) || 1;
+  const yScale = (val) => baseY - ((val - minRound) / denom) * plotH;
+
+  const pts = sorted.map(p => ({
+    x: xPos(p.monthIndex),
+    y: yScale(p.value),
+    value: p.value,
+    year: p.year,
+    month: p.month,
+    monthIndex: p.monthIndex
+  }));
+
+  const pxPerMonth = plotW / range;
+  const barW = Math.max(3, Math.min(24, pxPerMonth * 0.6));
+  const yZero = yScale(0);
+
+  let svg = `<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg">`;
+
+  const ticks = Math.max(1, Math.round((maxRound - minRound) / step));
+  for (let i = 0; i <= ticks; i++) {
+    const val = minRound + step * i;
+    const y = yScale(val);
+    const label = opts.formatTick(val, step);
+    svg += `<line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" class="chart-grid-line" stroke-width="1" />`;
+    svg += `<text x="${padL - 8}" y="${y + 4}" class="chart-axis-y" font-size="11" text-anchor="end">${label}</text>`;
+  }
+
+  pts.forEach(p => {
+    const color = opts.colorForValue(p.value);
+    const top = Math.min(p.y, yZero);
+    const h = Math.abs(p.y - yZero);
+    if (Math.abs(p.value) > 1e-9) {
+      svg += `<rect x="${p.x - barW / 2}" y="${top}" width="${barW}" height="${Math.max(0.5, h)}" fill="${color}" rx="2" pointer-events="none"></rect>`;
+    }
+    const valLabel = opts.formatTooltip(p);
+    const monthLabel = MONTH_NAMES[p.month - 1] + ' ' + p.year;
+    const tooltipText = monthLabel + '\n' + valLabel;
+    const hitW = Math.max(barW + 6, 14);
+    svg += `<rect x="${p.x - hitW / 2}" y="${padT}" width="${hitW}" height="${plotH}" fill="rgba(0,0,0,0.001)" pointer-events="all" data-chart-value="${tooltipText}" data-anchor-x="${p.x}" data-anchor-y="${top}" style="cursor:pointer"></rect>`;
   });
 
+  svg += yearAxisSvg(pts, xPos, W, H, padL, padR, baseY);
   svg += '</svg>';
   container.innerHTML = svg;
 }
@@ -527,14 +691,16 @@ function renderSubtoggle() {
   if (!el) return;
   let html = '';
   if (chartMode === 'expenses_lmt') {
-    html += `<button class="chart-tab ${expensesLmtUnit === 'rub' ? 'active' : ''}" onclick="setChartSubmode('expenses_rub')">В рублях</button>`;
-    html += `<button class="chart-tab ${expensesLmtUnit === 'pct' ? 'active' : ''}" onclick="setChartSubmode('expenses_pct')">Рост в %</button>`;
+    html += `<button class="chart-tab ${expensesUnit === 'rub' ? 'active' : ''}" onclick="setChartSubmode('expenses_rub')">В рублях</button>`;
+    html += `<button class="chart-tab ${expensesUnit === 'pct' ? 'active' : ''}" onclick="setChartSubmode('expenses_pct')">Рост в %</button>`;
   } else if (chartMode === 'capital') {
-    html += `<button class="chart-tab ${capitalUnit === 'rub' ? 'active' : ''}" onclick="setChartSubmode('capital_rub')">В рублях</button>`;
-    html += `<button class="chart-tab ${capitalUnit === 'months' ? 'active' : ''}" onclick="setChartSubmode('capital_months')">В мес. тратах</button>`;
-  } else if (chartMode === 'capital_growth') {
-    html += `<button class="chart-tab ${capitalGrowthUnit === 'rub' ? 'active' : ''}" onclick="setChartSubmode('capital_growth_rub')">В рублях</button>`;
-    html += `<button class="chart-tab ${capitalGrowthUnit === 'months' ? 'active' : ''}" onclick="setChartSubmode('capital_growth_months')">В мес. тратах</button>`;
+    html += `<button class="chart-tab ${capitalSub === 'rub' ? 'active' : ''}" onclick="setChartSubmode('capital_rub')">В рублях</button>`;
+    html += `<button class="chart-tab ${capitalSub === 'growth_rub' ? 'active' : ''}" onclick="setChartSubmode('capital_growth_rub')">Рост в ₽</button>`;
+    html += `<button class="chart-tab ${capitalSub === 'growth_pct' ? 'active' : ''}" onclick="setChartSubmode('capital_growth_pct')">Рост в %</button>`;
+  } else if (chartMode === 'capital_months') {
+    html += `<button class="chart-tab ${capitalMonthsSub === 'rub' ? 'active' : ''}" onclick="setChartSubmode('capital_months_rub')">В рублях</button>`;
+    html += `<button class="chart-tab ${capitalMonthsSub === 'growth_months' ? 'active' : ''}" onclick="setChartSubmode('capital_months_growth_months')">Рост в мес. тратах</button>`;
+    html += `<button class="chart-tab ${capitalMonthsSub === 'growth_pct' ? 'active' : ''}" onclick="setChartSubmode('capital_months_growth_pct')">Рост в %</button>`;
   }
   el.innerHTML = html;
   el.style.display = html ? '' : 'none';
@@ -575,49 +741,91 @@ export function renderExpensesChart() {
   if (legendEl) legendEl.innerHTML = '';
 
   if (chartMode === 'expenses_lmt') {
-    const points = getExpensesLmtData(expensesLmtUnit);
-    renderLineChart(container, points, {
-      color: expensesLmtUnit === 'rub' ? '#5AD8A6' : '#E8684A',
-      formatTick: (v) => expensesLmtUnit === 'rub' ? formatMoneyAxis(v) : formatPctAxis(v),
-      formatTooltip: (p) => expensesLmtUnit === 'rub'
-        ? fmtNum(p.value) + ' ₽'
-        : fmtPctTooltip(p.value)
-    });
+    if (expensesUnit === 'rub') {
+      renderLineChart(container, getExpensesRubPoints(), {
+        includeZero: false,
+        colorForValue: () => COLOR_BRIGHT_RED,
+        formatTick: (v) => formatMoneyAxis(v),
+        formatTooltip: (p) => fmtNum(p.value) + ' ₽'
+      });
+    } else {
+      renderLineChart(container, getExpensesGrowthPoints(), {
+        includeZero: true,
+        colorForValue: (v) => {
+          if (v > 10) return COLOR_BRIGHT_RED;
+          if (v >= 0) return COLOR_GREEN;
+          return COLOR_BRIGHT_GREEN;
+        },
+        formatTick: (v) => formatPctAxis(v),
+        formatTooltip: (p) => fmtPctTooltip(p.value)
+      });
+    }
   } else if (chartMode === 'capital') {
-    const points = getCapitalData(capitalUnit);
-    renderLineChart(container, points, {
-      color: capitalUnit === 'rub' ? '#00BCD4' : '#FF9800',
-      formatTick: (v, step) => capitalUnit === 'rub' ? formatMoneyAxis(v) : formatMonthsAxis(v, step),
-      formatTooltip: (p) => capitalUnit === 'rub'
-        ? fmtNum(p.value) + ' ₽'
-        : (Math.round(p.value * 10) / 10).toLocaleString('ru-RU') + ' мес.'
-    });
-  } else if (chartMode === 'capital_growth') {
-    const points = getCapitalGrowthData(capitalGrowthUnit);
-    renderLineChart(container, points, {
-      color: capitalGrowthUnit === 'rub' ? '#00BCD4' : '#FF9800',
-      formatTick: (v) => formatPctAxis(v),
-      formatTooltip: (p) => fmtPctTooltip(p.value)
-    });
+    if (capitalSub === 'rub') {
+      renderLineChart(container, getCapitalPoints(), {
+        includeZero: false,
+        colorForValue: () => COLOR_BRIGHT_RED,
+        formatTick: (v) => formatMoneyAxis(v),
+        formatTooltip: (p) => fmtNum(p.value) + ' ₽'
+      });
+    } else if (capitalSub === 'growth_rub') {
+      renderBarsChart(container, getCapitalGrowthRubPoints(), {
+        colorForValue: (v) => v >= 0 ? COLOR_GREEN : COLOR_RED,
+        formatTick: (v) => formatMoneyAxis(v),
+        formatTooltip: (p) => fmtSignedRub(p.value)
+      });
+    } else {
+      renderLineChart(container, getCapitalGrowthPctPoints(), {
+        includeZero: true,
+        colorForValue: (v) => v >= 0 ? COLOR_GREEN : COLOR_RED,
+        formatTick: (v) => formatPctAxis(v),
+        formatTooltip: (p) => fmtPctTooltip(p.value)
+      });
+    }
+  } else if (chartMode === 'capital_months') {
+    if (capitalMonthsSub === 'rub') {
+      renderLineChart(container, getCapitalMonthsPoints(), {
+        includeZero: false,
+        colorForValue: () => COLOR_BRIGHT_RED,
+        formatTick: (v, step) => formatMonthsAxis(v, step),
+        formatTooltip: (p) => (Math.round(p.value * 10) / 10).toLocaleString('ru-RU') + ' мес.'
+      });
+    } else if (capitalMonthsSub === 'growth_months') {
+      renderBarsChart(container, getKmGrowthMonthsPoints(), {
+        colorForValue: (v) => v >= 0 ? COLOR_GREEN : COLOR_RED,
+        formatTick: (v, step) => formatMonthsAxis(v, step),
+        formatTooltip: (p) => fmtSignedMonths(p.value)
+      });
+    } else {
+      renderLineChart(container, getKmGrowthPctPoints(), {
+        includeZero: true,
+        colorForValue: (v) => v >= 0 ? COLOR_GREEN : COLOR_RED,
+        formatTick: (v) => formatPctAxis(v),
+        formatTooltip: (p) => fmtPctTooltip(p.value)
+      });
+    }
   }
 
   initChartClick();
 }
 
 export function switchExpensesChart(mode) {
-  if (mode === 'capital_rub') { chartMode = 'capital'; capitalUnit = 'rub'; }
-  else if (mode === 'capital_expenses') { chartMode = 'capital'; capitalUnit = 'months'; }
+  if (mode === 'capital_rub') { chartMode = 'capital'; capitalSub = 'rub'; }
+  else if (mode === 'capital_expenses') { chartMode = 'capital_months'; capitalMonthsSub = 'rub'; }
+  else if (mode === 'capital_growth') { chartMode = 'capital'; capitalSub = 'growth_pct'; }
   else chartMode = mode;
   renderExpensesChart();
 }
 
 export function setChartSubmode(key) {
-  if (key === 'expenses_rub') expensesLmtUnit = 'rub';
-  else if (key === 'expenses_pct') expensesLmtUnit = 'pct';
-  else if (key === 'capital_rub') capitalUnit = 'rub';
-  else if (key === 'capital_months') capitalUnit = 'months';
-  else if (key === 'capital_growth_rub') capitalGrowthUnit = 'rub';
-  else if (key === 'capital_growth_months') capitalGrowthUnit = 'months';
+  if (key === 'expenses_rub') expensesUnit = 'rub';
+  else if (key === 'expenses_pct') expensesUnit = 'pct';
+  else if (key === 'capital_rub') capitalSub = 'rub';
+  else if (key === 'capital_growth_rub') capitalSub = 'growth_rub';
+  else if (key === 'capital_growth_pct') capitalSub = 'growth_pct';
+  else if (key === 'capital_months_rub') capitalMonthsSub = 'rub';
+  else if (key === 'capital_months_growth_months') capitalMonthsSub = 'growth_months';
+  else if (key === 'capital_months_growth_pct') capitalMonthsSub = 'growth_pct';
   renderExpensesChart();
 }
 
@@ -627,7 +835,7 @@ export function toggleChartYear(year) {
   renderExpensesChart();
 }
 
-// ==== Экспорт в window (то, что вызывается из inline onclick) ====
+// ==== Экспорт в window ====
 if (typeof window !== 'undefined') {
   Object.assign(window, {
     switchExpensesChart,
