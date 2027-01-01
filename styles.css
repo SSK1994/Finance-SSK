@@ -185,6 +185,12 @@ h1 { font-size: 24px; margin-bottom: 16px; color: var(--text-strong); }
 .chart-tab:hover { color: var(--text-strong); background: var(--surface-hover); }
 .chart-tab.active { color: var(--text-strong); background: var(--accent-bg); }
 
+.chart-subtoggle { display: flex; gap: 6px; margin: -4px 0 12px; flex-wrap: wrap; }
+.chart-subtoggle:empty { display: none; }
+.chart-subtoggle .chart-tab { font-size: 13px; padding: 4px 12px; background: var(--surface-2); border: 1px solid var(--border); }
+.chart-subtoggle .chart-tab:hover { background: var(--surface-hover); }
+.chart-subtoggle .chart-tab.active { background: var(--accent-bg); border-color: var(--accent-strong); }
+
 #expensesChartContainer { width: 100%; }
 #expensesChartContainer svg { width: 100%; height: auto; display: block; }
 
