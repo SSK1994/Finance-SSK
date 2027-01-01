@@ -324,7 +324,7 @@ html.light .deposit-year-row { background: var(--surface); }
 .deposit-entry-amount { color: inherit; }
 .deposit-entry-do { color: inherit; margin-left: 4px; }
 .deposit-entry-date { color: inherit; }
-.deposit-entry-monthly { color: var(--accent); font-size: 12px; margin-left: 4px; }
+.deposit-entry-monthly { color: inherit; font-size: 12px; margin-left: 4px; }
 .deposit-entry-right {
   display: flex;
   align-items: center;
