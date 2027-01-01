@@ -155,7 +155,7 @@ let enabledYears = new Set();
 let knownYears = new Set();
 
 let expensesUnit = 'rub';        // 'rub' | 'pct'
-let capitalSub = 'rub';          // 'rub' | 'growth_rub' | 'growth_pct'
+let capitalSub = 'rub';          // 'rub' | 'growth_rub_month' | 'growth_rub' | 'growth_pct'
 let capitalMonthsSub = 'rub';    // 'rub' | 'growth_months' | 'growth_pct'
 
 // ==== Клик по точке/столбцу ====
@@ -391,6 +391,24 @@ function getCapitalPoints() {
   return points;
 }
 
+// Рост капитала за месяц: K(t)-K(t-1)
+function getCapitalGrowthRubMonthPoints() {
+  const points = [];
+  getSortedMonths().forEach(m => {
+    if (m.year < 2022) return;
+    const cap = calcCapital(m);
+    if (!cap) return;
+    const mi = m.year * 12 + (m.month - 1);
+    const pm = getMonthByIndex(mi - 1);
+    if (!pm) return;
+    const capPrev = calcCapital(pm);
+    if (!capPrev) return;
+    points.push({ year: m.year, month: m.month, value: cap - capPrev, monthIndex: mi });
+  });
+  return points;
+}
+
+// Рост капитала в рублях за год: K(t)-K(t-12)
 function getCapitalGrowthRubPoints() {
   const points = [];
   getSortedMonths().forEach(m => {
@@ -407,6 +425,7 @@ function getCapitalGrowthRubPoints() {
   return points;
 }
 
+// Рост капитала в % за год: K(t)/K(t-12)-1
 function getCapitalGrowthPctPoints() {
   const points = [];
   getSortedMonths().forEach(m => {
@@ -444,6 +463,7 @@ function getCapitalMonthsPoints() {
   return points;
 }
 
+// Рост Km в месяцах за год: Km(t)-Km(t-12)
 function getKmGrowthMonthsPoints() {
   const points = [];
   getSortedMonths().forEach(m => {
@@ -461,6 +481,7 @@ function getKmGrowthMonthsPoints() {
   return points;
 }
 
+// Рост Km в % за год: Km(t)/Km(t-12)-1
 function getKmGrowthPctPoints() {
   const points = [];
   getSortedMonths().forEach(m => {
@@ -751,15 +772,16 @@ function renderSubtoggle() {
   let html = '';
   if (chartMode === 'expenses_lmt') {
     html += `<button class="chart-tab ${expensesUnit === 'rub' ? 'active' : ''}" onclick="setChartSubmode('expenses_rub')">В рублях</button>`;
-    html += `<button class="chart-tab ${expensesUnit === 'pct' ? 'active' : ''}" onclick="setChartSubmode('expenses_pct')">Рост в %</button>`;
+    html += `<button class="chart-tab ${expensesUnit === 'pct' ? 'active' : ''}" onclick="setChartSubmode('expenses_pct')">Рост в % за год</button>`;
   } else if (chartMode === 'capital') {
     html += `<button class="chart-tab ${capitalSub === 'rub' ? 'active' : ''}" onclick="setChartSubmode('capital_rub')">В рублях</button>`;
-    html += `<button class="chart-tab ${capitalSub === 'growth_rub' ? 'active' : ''}" onclick="setChartSubmode('capital_growth_rub')">Рост в ₽</button>`;
-    html += `<button class="chart-tab ${capitalSub === 'growth_pct' ? 'active' : ''}" onclick="setChartSubmode('capital_growth_pct')">Рост в %</button>`;
+    html += `<button class="chart-tab ${capitalSub === 'growth_rub_month' ? 'active' : ''}" onclick="setChartSubmode('capital_growth_rub_month')">Рост в ₽ за месяц</button>`;
+    html += `<button class="chart-tab ${capitalSub === 'growth_rub' ? 'active' : ''}" onclick="setChartSubmode('capital_growth_rub')">Рост в ₽ за год</button>`;
+    html += `<button class="chart-tab ${capitalSub === 'growth_pct' ? 'active' : ''}" onclick="setChartSubmode('capital_growth_pct')">Рост в % за год</button>`;
   } else if (chartMode === 'capital_months') {
     html += `<button class="chart-tab ${capitalMonthsSub === 'rub' ? 'active' : ''}" onclick="setChartSubmode('capital_months_rub')">В мес. тратах</button>`;
-    html += `<button class="chart-tab ${capitalMonthsSub === 'growth_months' ? 'active' : ''}" onclick="setChartSubmode('capital_months_growth_months')">Рост в мес. тратах</button>`;
-    html += `<button class="chart-tab ${capitalMonthsSub === 'growth_pct' ? 'active' : ''}" onclick="setChartSubmode('capital_months_growth_pct')">Рост в %</button>`;
+    html += `<button class="chart-tab ${capitalMonthsSub === 'growth_months' ? 'active' : ''}" onclick="setChartSubmode('capital_months_growth_months')">Рост в мес. тратах за год</button>`;
+    html += `<button class="chart-tab ${capitalMonthsSub === 'growth_pct' ? 'active' : ''}" onclick="setChartSubmode('capital_months_growth_pct')">Рост в % за год</button>`;
   }
   el.innerHTML = html;
   el.style.display = html ? '' : 'none';
@@ -828,6 +850,12 @@ export function renderExpensesChart() {
         formatTick: (v) => formatMoneyAxis(v),
         formatTooltip: (p) => fmtNum(p.value) + ' ₽'
       });
+    } else if (capitalSub === 'growth_rub_month') {
+      renderBarsChart(container, getCapitalGrowthRubMonthPoints(), {
+        colorForValue: (v) => v >= 0 ? COLOR_GREEN : COLOR_RED,
+        formatTick: (v) => formatMoneyAxis(v),
+        formatTooltip: (p) => fmtSignedRub(p.value)
+      });
     } else if (capitalSub === 'growth_rub') {
       renderBarsChart(container, getCapitalGrowthRubPoints(), {
         colorForValue: (v) => v >= 0 ? COLOR_GREEN : COLOR_RED,
@@ -886,6 +914,7 @@ export function setChartSubmode(key) {
   if (key === 'expenses_rub') expensesUnit = 'rub';
   else if (key === 'expenses_pct') expensesUnit = 'pct';
   else if (key === 'capital_rub') capitalSub = 'rub';
+  else if (key === 'capital_growth_rub_month') capitalSub = 'growth_rub_month';
   else if (key === 'capital_growth_rub') capitalSub = 'growth_rub';
   else if (key === 'capital_growth_pct') capitalSub = 'growth_pct';
   else if (key === 'capital_months_rub') capitalMonthsSub = 'rub';
