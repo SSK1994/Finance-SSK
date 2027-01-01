@@ -10,6 +10,7 @@ import {
   aggregateMonth,
   calcSum,
   calcCapital,
+  calcLMT12,
   fmtAxis,
   fmtNum,
   showTooltipAt,
@@ -21,7 +22,7 @@ const YEAR_COLORS = [
   '#46BDC6', '#7CB342', '#F06292', '#BA68C8', '#FF8A65', '#90A4AE'
 ];
 
-const COLOR_BRIGHT_RED = '#FF3B30';
+const COLOR_PURPLE = '#A142F4';       // как 2026 год на «Тратах по месяцам»
 const COLOR_RED = '#F44336';
 const COLOR_GREEN = '#4CAF50';
 const COLOR_BRIGHT_GREEN = '#00E676';
@@ -332,53 +333,52 @@ function getMonthByIndex(mi) {
   return getMonth(monthKey(year, month));
 }
 
-// LMT для графика: среднее за 12 месяцев, отсутствующие месяцы = 0.
-// Табличная колонка «LMT 12 мес.» по-прежнему использует строгое условие из expenses-core.js.
-function getLmtLenient(month) {
-  ensureExpenses();
-  let sum = 0;
-  for (let i = 0; i < 12; i++) {
-    const d = new Date(month.year, month.month - 1 - i, 1);
-    const id = monthKey(d.getFullYear(), d.getMonth() + 1);
-    const m = state.expenses.months.find(x => x.id === id);
-    if (m) sum += calcSum(aggregateMonth(m));
-  }
-  return sum / 12;
-}
-
 function getSortedMonths() {
   ensureExpenses();
   return state.expenses.months.slice().sort((a, b) => (a.year - b.year) || (a.month - b.month));
 }
 
-// Траты LMT (в рублях), только месяцы с ненулевой «Суммой»
+// Месяц, в котором сумма трат > 0 — только для таких строим точки,
+// чтобы график не уходил в пустое будущее.
+function hasExpenses(m) {
+  if (!m) return false;
+  return calcSum(aggregateMonth(m)) > 0;
+}
+
+// LMT строго как в таблице: calcLMT12 (все 11 предыдущих месяцев ненулевые,
+// среднее за 12 месяцев). Если LMT в таблице пустой — возвращает null.
+function getTableLmt(m) {
+  if (!m) return null;
+  const v = calcLMT12(m);
+  if (v == null || v <= 0) return null;
+  return v;
+}
+
+// Траты LMT (в рублях), только месяцы с ненулевой «Суммой» и валидным LMT
 function getExpensesRubPoints() {
   const points = [];
   getSortedMonths().forEach(m => {
     if (m.year < 2022) return;
-    const s = calcSum(aggregateMonth(m));
-    if (s === 0) return;
-    const t = getLmtLenient(m);
-    if (t <= 0) return;
+    if (!hasExpenses(m)) return;
+    const t = getTableLmt(m);
+    if (t == null) return;
     points.push({ year: m.year, month: m.month, value: t, monthIndex: m.year * 12 + (m.month - 1) });
   });
   return points;
 }
 
-// Рост трат LMT: T(t)/T(t-12)-1, %
+// Рост трат LMT: T(t)/T(t-12)-1, % (T — LMT из таблицы)
 function getExpensesGrowthPoints() {
   const points = [];
   getSortedMonths().forEach(m => {
     if (m.year < 2022) return;
-    const s = calcSum(aggregateMonth(m));
-    if (s === 0) return;
+    if (!hasExpenses(m)) return;
     const mi = m.year * 12 + (m.month - 1);
-    const t = getLmtLenient(m);
-    if (t <= 0) return;
+    const t = getTableLmt(m);
+    if (t == null) return;
     const pm = getMonthByIndex(mi - 12);
-    if (!pm) return;
-    const tPrev = getLmtLenient(pm);
-    if (tPrev <= 0) return;
+    const tPrev = getTableLmt(pm);
+    if (tPrev == null) return;
     points.push({ year: m.year, month: m.month, value: (t / tPrev - 1) * 100, monthIndex: mi });
   });
   return points;
@@ -430,12 +430,14 @@ function getCapitalGrowthPctPoints() {
   return points;
 }
 
-// Km(t) = K(t)/T(t), T — траты LMT (та же, что на графике «Траты»)
+// Km(t) = K(t)/T(t), T — LMT из таблицы. Без проверки суммы самого месяца —
+// чтобы можно было использовать для T(t-12) в расчёте роста.
 function getKmValue(m) {
+  if (!m) return null;
   const cap = calcCapital(m);
   if (!cap) return null;
-  const t = getLmtLenient(m);
-  if (!t || t <= 0) return null;
+  const t = getTableLmt(m);
+  if (t == null) return null;
   return cap / t;
 }
 
@@ -443,6 +445,7 @@ function getCapitalMonthsPoints() {
   const points = [];
   getSortedMonths().forEach(m => {
     if (m.year < 2022) return;
+    if (!hasExpenses(m)) return;
     const km = getKmValue(m);
     if (km == null) return;
     points.push({ year: m.year, month: m.month, value: km, monthIndex: m.year * 12 + (m.month - 1) });
@@ -455,6 +458,7 @@ function getKmGrowthMonthsPoints() {
   const points = [];
   getSortedMonths().forEach(m => {
     if (m.year < 2022) return;
+    if (!hasExpenses(m)) return;
     const km = getKmValue(m);
     if (km == null) return;
     const mi = m.year * 12 + (m.month - 1);
@@ -472,6 +476,7 @@ function getKmGrowthPctPoints() {
   const points = [];
   getSortedMonths().forEach(m => {
     if (m.year < 2022) return;
+    if (!hasExpenses(m)) return;
     const km = getKmValue(m);
     if (km == null) return;
     const mi = m.year * 12 + (m.month - 1);
@@ -698,7 +703,7 @@ function renderSubtoggle() {
     html += `<button class="chart-tab ${capitalSub === 'growth_rub' ? 'active' : ''}" onclick="setChartSubmode('capital_growth_rub')">Рост в ₽</button>`;
     html += `<button class="chart-tab ${capitalSub === 'growth_pct' ? 'active' : ''}" onclick="setChartSubmode('capital_growth_pct')">Рост в %</button>`;
   } else if (chartMode === 'capital_months') {
-    html += `<button class="chart-tab ${capitalMonthsSub === 'rub' ? 'active' : ''}" onclick="setChartSubmode('capital_months_rub')">В рублях</button>`;
+    html += `<button class="chart-tab ${capitalMonthsSub === 'rub' ? 'active' : ''}" onclick="setChartSubmode('capital_months_rub')">В мес. тратах</button>`;
     html += `<button class="chart-tab ${capitalMonthsSub === 'growth_months' ? 'active' : ''}" onclick="setChartSubmode('capital_months_growth_months')">Рост в мес. тратах</button>`;
     html += `<button class="chart-tab ${capitalMonthsSub === 'growth_pct' ? 'active' : ''}" onclick="setChartSubmode('capital_months_growth_pct')">Рост в %</button>`;
   }
@@ -744,7 +749,7 @@ export function renderExpensesChart() {
     if (expensesUnit === 'rub') {
       renderLineChart(container, getExpensesRubPoints(), {
         includeZero: false,
-        colorForValue: () => COLOR_BRIGHT_RED,
+        colorForValue: () => COLOR_PURPLE,
         formatTick: (v) => formatMoneyAxis(v),
         formatTooltip: (p) => fmtNum(p.value) + ' ₽'
       });
@@ -752,7 +757,7 @@ export function renderExpensesChart() {
       renderLineChart(container, getExpensesGrowthPoints(), {
         includeZero: true,
         colorForValue: (v) => {
-          if (v > 10) return COLOR_BRIGHT_RED;
+          if (v > 10) return COLOR_PURPLE;
           if (v >= 0) return COLOR_GREEN;
           return COLOR_BRIGHT_GREEN;
         },
@@ -764,7 +769,7 @@ export function renderExpensesChart() {
     if (capitalSub === 'rub') {
       renderLineChart(container, getCapitalPoints(), {
         includeZero: false,
-        colorForValue: () => COLOR_BRIGHT_RED,
+        colorForValue: () => COLOR_PURPLE,
         formatTick: (v) => formatMoneyAxis(v),
         formatTooltip: (p) => fmtNum(p.value) + ' ₽'
       });
@@ -786,7 +791,7 @@ export function renderExpensesChart() {
     if (capitalMonthsSub === 'rub') {
       renderLineChart(container, getCapitalMonthsPoints(), {
         includeZero: false,
-        colorForValue: () => COLOR_BRIGHT_RED,
+        colorForValue: () => COLOR_PURPLE,
         formatTick: (v, step) => formatMonthsAxis(v, step),
         formatTooltip: (p) => (Math.round(p.value * 10) / 10).toLocaleString('ru-RU') + ' мес.'
       });
