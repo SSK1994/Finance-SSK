@@ -20,7 +20,7 @@ function ensureDeposits() {
     if (d.maturityDate === undefined) d.maturityDate = '';
     if (d.percent === undefined) d.percent = 0;
     if (d.interestAtEnd === undefined) d.interestAtEnd = true;
-    if (d.monthlyInterest === undefined) d.monthlyInterest = 0;
+    if (d.monthlyInterest === undefined) d.monthlyInterest = '';
   });
 
   if (!state.depositTaxes) state.depositTaxes = {};
@@ -150,7 +150,16 @@ function renderEntriesHtml(year, person) {
     const amount = e.amount ? fmtDepositAmount(e.amount) : '';
     const dateStr = formatDateDisplay(e.maturityDate);
     const percent = fmtMoney(e.percent);
-    const monthly = (!e.interestAtEnd && e.monthlyInterest) ? `(${fmtMoney(e.monthlyInterest)})` : '';
+
+    let monthly = '';
+    if (!e.interestAtEnd && e.monthlyInterest) {
+      const mVal = e.monthlyInterest;
+      if (typeof mVal === 'number') {
+        monthly = `(${fmtMoney(mVal)})`;
+      } else {
+        monthly = `(${escapeHtml(String(mVal))})`;
+      }
+    }
 
     let main = `<span class="deposit-entry-bank">${bank}</span>`;
     if (amount) main += ` <span class="deposit-entry-amount">${amount}</span>`;
@@ -379,12 +388,11 @@ export function saveDepositEntry() {
   const percent = parseFormula(percentRaw);
   const interestAtEnd = document.getElementById('depositInterestAtEndInput').checked;
   const monthlyRaw = document.getElementById('depositMonthlyInput').value;
-  const monthlyInterest = interestAtEnd ? 0 : parseFormula(monthlyRaw);
+  const monthlyInterest = interestAtEnd ? '' : monthlyRaw.trim();
 
   if (amount === null) return alert('Некорректная сумма вклада');
   if (maturityRaw && !maturityDate) return alert('Укажите дату в формате дд.мм (например, 12.06)');
   if (percent === null) return alert('Некорректная величина процентов');
-  if (!interestAtEnd && monthlyInterest === null) return alert('Некорректные проценты в месяц');
 
   if (editingDepositId) {
     const entry = state.deposits.find(d => d.id === editingDepositId);
